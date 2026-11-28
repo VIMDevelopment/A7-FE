@@ -2,6 +2,7 @@ import {
   categoriesWithPrompts,
   defaultPromptOf,
   promptBodyOf,
+  sceneGroups,
   validateNewCategoryName,
   validateNewPromptName,
 } from "./promptCatalog";
@@ -64,5 +65,40 @@ describe("Справочник: категории и промпты [R-38]", ()
     const full = category([item("Страница")]);
     expect(categoriesWithPrompts([empty, noHistory, full]).map((c) => c.id)).toEqual(["c1"]);
     expect(categoriesWithPrompts([])).toEqual([]);
+  });
+});
+
+describe("Названия фотоменю", () => {
+  it("сохраняет исходную категорию и текст при выборе совпадающего названия", () => {
+    const zootopia = {
+      ...category([item("Базовый", "original-body")]),
+      title: "Зверополис",
+      id: "zootopia",
+    };
+    const lemurs = {
+      ...category([item("Трио Лемуров")]),
+      title: "Мадагаскар",
+      id: "lemurs",
+    };
+    const extra = {
+      ...category([item("Базовый")]),
+      title: "Новая категория",
+      id: "other",
+    };
+
+    const [heroes, other] = sceneGroups([zootopia, lemurs, extra], new Set(["zootopia"]));
+
+    expect(heroes.label).toBe("В кадре с героем");
+    expect(heroes.options.map((entry) => entry.label)).toEqual([
+      "Расследование с Джуди и Ником",
+      "Танец с лемурами",
+    ]);
+    const selected = heroes.options[0];
+    expect(selected.categoryId).toBe("zootopia");
+    expect(selected.searchText).toContain("зверополис");
+    expect(promptBodyOf(zootopia, selected.promptVersion)).toBe("original-body");
+    expect(other.label).toBe("Другие сюжеты");
+    expect(other.options[0].value).not.toBe(selected.value);
+    expect(other.options[0].label).toBe("Новая категория · Базовый");
   });
 });

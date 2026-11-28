@@ -34,8 +34,7 @@ import {
   useDeleteFavoritePrompt,
   getFavoritePromptsKey,
 } from "../../api/favoritesApi";
-import type { PromptResponseHistoryItem } from "../../apiV2/a7-service/model/promptResponseHistoryItem";
-import { categoriesWithPrompts, defaultPromptOf, promptBodyOf } from "../prompts/promptCatalog";
+import { promptBodyOf, sceneGroups } from "../prompts/promptCatalog";
 import { addLayerPayload } from "../prompts/categoryProcessing";
 import type { PostPhotosAddlayerBody } from "../../apiV2/a7-service/model/postPhotosAddlayerBody";
 import type { PostPhotosImproveBody } from "../../apiV2/a7-service/model/postPhotosImproveBody";
@@ -88,8 +87,7 @@ const ImprovementModal: FC<Props> = ({
   onOk,
   onCancel,
 }) => {
-  const [selectedPromptId, setSelectedPromptId] = useState<string | undefined>();
-  const [selectedVersion, setSelectedVersion] = useState<string | null>(null);
+  const [selectedScene, setSelectedScene] = useState<string | undefined>();
 
   const lastRequestRef = useRef<LastRequest | null>(null);
   const prevStatusRef = useRef<PhotoStatus | undefined>(undefined);
@@ -165,17 +163,11 @@ const ImprovementModal: FC<Props> = ({
 
   const promptsList = promptsData?.data ?? [];
 
-  // Избранное филиала: множество id + отсортированный список (избранные сверху по title,
-  // затем остальные в исходном порядке бэкенда — createdAt desc).
   const favoriteIdSet = new Set(favoritesData?.data.promptIds ?? []);
-  // фотографу — только категории с промптами (R-38.5); избранные филиала сверху
-  const visibleCategories = categoriesWithPrompts(promptsList);
-  const sortedPrompts = [
-    ...visibleCategories
-      .filter((p) => favoriteIdSet.has(p.id ?? ""))
-      .sort((a, b) => (a.title ?? "").localeCompare(b.title ?? "")),
-    ...visibleCategories.filter((p) => !favoriteIdSet.has(p.id ?? "")),
-  ];
+  const sceneOptions = sceneGroups(promptsList, favoriteIdSet);
+  const scenesByValue = new Map(
+    sceneOptions.flatMap(({ options }) => options.map((option) => [option.value, option] as const))
+  );
 
   const toggleFavorite = (
     promptId: string,
@@ -200,14 +192,11 @@ const ImprovementModal: FC<Props> = ({
     }
   };
 
+  const scene = selectedScene ? scenesByValue.get(selectedScene) : undefined;
+  const selectedPromptId = scene?.categoryId;
   const selectedPrompt = promptsList.find((p) => p.id === selectedPromptId);
-  const promptHistory = selectedPrompt?.history ?? [];
-  const selectedHistoryItem =
-    selectedVersion != null
-      ? promptHistory.find((h) => h.promptVersion === selectedVersion)
-      : undefined;
-  // текст — только выбранного промпта категории; body категории не отправляется (R-38.5)
-  const bodyForRequest = promptBodyOf(selectedPrompt, selectedVersion);
+  const selectedHistoryItem = scene?.item;
+  const bodyForRequest = promptBodyOf(selectedPrompt, scene?.promptVersion ?? null);
 
   useEffect(() => {
     if (prevStatusRef.current === "processing" && status === "success") {
@@ -448,41 +437,36 @@ const ImprovementModal: FC<Props> = ({
             <div className={css.promptSelectContainer}>
               <Select
                 searchable
-                label="Категория"
-                placeholder="Выберите категорию"
-                value={selectedPromptId}
-                onChange={(value) => {
-                  setSelectedPromptId(value ?? undefined);
-                  // один промпт в категории — подставляем; несколько — выбирает человек (R-38.5)
-                  setSelectedVersion(
-                    defaultPromptOf(promptsList.find((p) => p.id === value))
-                  );
-                }}
-                options={sortedPrompts.map((p) => ({
-                  label: p.title ?? "",
-                  value: p.id ?? "",
-                }))}
+                label="Сюжет"
+                placeholder="Выберите сюжет"
+                value={selectedScene}
+                onChange={(value) => setSelectedScene(value ?? undefined)}
+                options={sceneOptions}
+                filterOption={(input, option) =>
+                  (option?.searchText ?? "").includes(input.trim().toLowerCase())
+                }
                 optionRender={(option) => {
-                  const id = String(option.value ?? "");
-                  const isFav = favoriteIdSet.has(id);
+                  const optionScene = scenesByValue.get(String(option.value ?? ""));
+                  if (!optionScene) return option.label;
+                  const { categoryId } = optionScene;
+                  const isFav = favoriteIdSet.has(categoryId);
                   return (
                     <div className={css.promptOption}>
-                      <span className={css.promptOptionLabel}>
-                        {String(option.label ?? "")}
-                      </span>
+                      <Tooltip title={optionScene.item.promptBody ?? ""} placement="left">
+                        <span className={css.promptOptionLabel}>{option.label}</span>
+                      </Tooltip>
                       {branchId && (
                         <span
                           className={cn(
                             css.promptStar,
                             isFav && css.promptStarActive
                           )}
+                          title="Избранное категории обработки"
                           onMouseDown={(e) => {
-                            // preventDefault сохраняет фокус инпута (иначе дропдаун
-                            // закроется), stopPropagation не даёт выбрать пункт.
                             e.preventDefault();
                             e.stopPropagation();
                           }}
-                          onClick={(e) => toggleFavorite(id, e)}
+                          onClick={(e) => toggleFavorite(categoryId, e)}
                         >
                           {isFav ? <StarFilled /> : <StarOutlined />}
                         </span>
@@ -493,37 +477,6 @@ const ImprovementModal: FC<Props> = ({
                 disabled={allDisabled}
                 loading={isPromptsLoading}
               />
-              {selectedPromptId && promptHistory.length > 0 && (
-                <div className={css.versionSelect}>
-                  <Select
-                    label="Промпт"
-                    placeholder="Выберите промпт"
-                    value={selectedVersion}
-                    onChange={(value) => setSelectedVersion(value ?? null)}
-                    options={promptHistory.map(
-                      (item: PromptResponseHistoryItem) => ({
-                        label: item.promptVersion,
-                        value: item.promptVersion,
-                      })
-                    )}
-                    optionRender={({ data }) => {
-                      const item = promptHistory.find(
-                        (h) => h.promptVersion === data.value
-                      );
-                      return (
-                        <Tooltip
-                          title={item?.promptBody ?? ""}
-                          placement="left"
-                          className={css.tooltip}
-                        >
-                          <span>{item?.promptVersion ?? data.value}</span>
-                        </Tooltip>
-                      );
-                    }}
-                    disabled={allDisabled}
-                  />
-                </div>
-              )}
             </div>
             {selectedPromptId && selectedHistoryItem?.description && (
               <div className={css.promptDescriptionBlock}>
