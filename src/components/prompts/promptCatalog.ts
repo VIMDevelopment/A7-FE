@@ -1,4 +1,5 @@
-import type { PromptResponse } from "../../apiV2/a7-service/model";
+import type { PromptResponse, PromptResponseHistoryItem } from "../../apiV2/a7-service/model";
+import { photomenuGroups, photomenuScenes } from "./a7PhotomenuScenes";
 
 /**
  * Справочник промптов (R-38): запись справочника = КАТЕГОРИЯ («Комикс»), её history =
@@ -53,4 +54,67 @@ export function validateNewCategoryName(
 /** Фотографу (модалка, Explorer) — только категории с промптами: в пустой применять нечего (R-38.5). */
 export function categoriesWithPrompts(categories: PromptResponse[]): PromptResponse[] {
   return categories.filter((c) => (c.history ?? []).length > 0);
+}
+
+const sceneKey = (category: string, prompt: string) => JSON.stringify([category, prompt]);
+
+const presentationByScene = new Map(
+  photomenuScenes.map(([category, prompt, group, title], order) => [
+    sceneKey(category, prompt),
+    { group, title, order },
+  ])
+);
+
+export function photomenuPresentation(category: string, prompt: string) {
+  return presentationByScene.get(sceneKey(category, prompt));
+}
+
+type SceneOption = {
+  label: string;
+  value: string;
+  categoryId: string;
+  promptVersion: string;
+  item: PromptResponseHistoryItem;
+  searchText: string;
+  order: number;
+};
+
+export function sceneGroups(
+  categories: PromptResponse[],
+  favoriteIds: ReadonlySet<string>
+) {
+  const groups = new Map<string, SceneOption[]>(
+    photomenuGroups.map((label) => [label, []])
+  );
+  const otherScenes: SceneOption[] = [];
+  for (const category of categories) {
+    const categoryId = category.id;
+    if (!categoryId) continue;
+    for (const item of category.history ?? []) {
+      const promptVersion = item.promptVersion;
+      if (!promptVersion) continue;
+      const display = photomenuPresentation(category.title ?? "", promptVersion);
+      const group = (display && groups.get(display.group)) ?? otherScenes;
+      group.push({
+        label: display?.title ?? [category.title, promptVersion].filter(Boolean).join(" · "),
+        value: sceneKey(categoryId, promptVersion),
+        categoryId,
+        promptVersion,
+        item,
+        searchText: [display?.title, display?.group, category.title, promptVersion].join(" ").toLowerCase(),
+        order: display?.order ?? Number.MAX_SAFE_INTEGER,
+      });
+    }
+  }
+
+  groups.set("Другие сюжеты", otherScenes);
+  return [...groups]
+    .filter(([, options]) => options.length > 0)
+    .map(([label, options]) => ({
+      label,
+      options: options.sort((a, b) =>
+        Number(favoriteIds.has(b.categoryId)) - Number(favoriteIds.has(a.categoryId))
+        || a.order - b.order
+      ),
+    }));
 }
