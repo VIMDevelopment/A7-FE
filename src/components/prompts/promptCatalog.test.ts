@@ -1,8 +1,11 @@
 import {
   categoriesWithPrompts,
   defaultPromptOf,
+  matchesCatalogSearch,
+  photomenuPresentation,
   promptBodyOf,
   sceneGroups,
+  seriesGroups,
   validateNewCategoryName,
   validateNewPromptName,
 } from "./promptCatalog";
@@ -100,5 +103,41 @@ describe("Названия фотоменю", () => {
     expect(other.label).toBe("Другие сюжеты");
     expect(other.options[0].value).not.toBe(selected.value);
     expect(other.options[0].label).toBe("Новая категория · Базовый");
+  });
+
+  it("объединяет серии по сюжету, сохраняя ID обработки и старый поиск", () => {
+    const [heroes, roles, trials] = seriesGroups([
+      { id: "1", title: "Зверополис" },
+      { id: "2", title: "Кунг-Фу Панда" },
+      { id: "3", title: "Суперсемейка" },
+      { id: "4", title: "Я - супергерой" },
+      { id: "5", title: "Тест Чемпион" },
+    ]);
+
+    expect(heroes.label).toBe("В кадре с героем");
+    expect(heroes.options.map(({ label, value }) => [label, value])).toEqual([
+      ["Зверополис", "1"],
+      ["Кунг-фу Панда", "2"],
+      ["Суперсемейка", "3"],
+    ]);
+    expect(roles.label).toBe("В новой роли");
+    expect(matchesCatalogSearch("Я - супергерой", roles.options[0])).toBe(true);
+    expect(trials.label).toBe("Служебные пробы");
+  });
+
+  it("сохраняет группу при переименовании сюжета и для новых промптов серии", () => {
+    const legacy = photomenuPresentation("Мадагаскар", "Четвёрка пингвинов");
+    expect(legacy).toEqual(photomenuPresentation("Мадагаскар", "Пингвины на секретной миссии"));
+    expect(legacy?.group).toBe("В кадре с героем");
+    const [heroes, trials] = sceneGroups([
+      {
+        id: "panda",
+        title: "Кунг-Фу Панда",
+        history: [item("Зарядка с По"), item("Тест 30.11 · Зарядка с По")],
+      },
+    ], new Set());
+    expect(heroes.options.map((option) => option.label)).toEqual(["Зарядка с По"]);
+    expect(trials.label).toBe("Служебные пробы");
+    expect(trials.options.map((option) => option.label)).toEqual(["Тест 30.11 · Зарядка с По"]);
   });
 });

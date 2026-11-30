@@ -35,7 +35,9 @@ import {
   qualityOptions,
 } from "../../components/prompts/categoryProcessing";
 import {
+  matchesCatalogSearch,
   photomenuPresentation,
+  seriesGroups,
   validateNewCategoryName,
   validateNewPromptName,
 } from "../../components/prompts/promptCatalog";
@@ -126,10 +128,7 @@ const PromptsPage = () => {
     });
 
   const categories = promptsData?.data ?? [];
-  const categoryOptions = categories.map((c) => ({
-    label: c.title ?? "",
-    value: c.id ?? "",
-  }));
+  const categoryOptions = seriesGroups(categories);
   const selectedCategory = categories.find((c) => c.id === selectedCategoryId);
   const selectedPrompts = selectedCategory?.history ?? [];
   const addCategory = categories.find((c) => c.id === addCategoryId);
@@ -338,11 +337,12 @@ const PromptsPage = () => {
                 <div className={css.form}>
                   <Select
                     searchable
-                    label="Категория"
-                    placeholder="Выберите категорию"
+                    label="Серия"
+                    placeholder="Выберите серию"
                     value={addCategoryId}
                     onChange={(value) => setAddCategoryId(value ?? undefined)}
                     options={categoryOptions}
+                    filterOption={matchesCatalogSearch}
                     disabled={isCategoriesLoading}
                     loading={isCategoriesLoading}
                   />
@@ -403,11 +403,12 @@ const PromptsPage = () => {
                     <div className={css.selectPrompt}>
                       <Select
                         searchable
-                        label="Категория"
-                        placeholder="Выберите категорию"
+                        label="Серия"
+                        placeholder="Выберите серию"
                         value={selectedCategoryId ?? undefined}
                         onChange={(value) => setSelectedCategoryId(value ?? undefined)}
                         options={categoryOptions}
+                        filterOption={matchesCatalogSearch}
                         disabled={isCategoriesLoading}
                         loading={isCategoriesLoading}
                       />
@@ -415,6 +416,7 @@ const PromptsPage = () => {
                     {selectedCategoryId && selectedPrompts.length > 0 && (
                       <div className={css.selectVersion}>
                         <Select
+                          searchable
                           label="Промпт"
                           placeholder="Выберите промпт"
                           value={selectedPromptName}
@@ -573,11 +575,12 @@ const PromptsPage = () => {
                     <div className={css.selectPrompt}>
                       <Select
                         searchable
-                        label="Категория"
-                        placeholder="Выберите категорию"
+                        label="Серия"
+                        placeholder="Выберите серию"
                         value={deleteCategoryId}
                         onChange={(value) => setDeleteCategoryId(value ?? undefined)}
                         options={categoryOptions}
+                        filterOption={matchesCatalogSearch}
                         disabled={isCategoriesLoading}
                         loading={isCategoriesLoading}
                       />
