@@ -30,17 +30,20 @@ export type CategoryWithProcessing = PromptResponse & {
   processing?: CategoryProcessing | null;
 };
 
-export type BindCategoryArgs = { categoryId: string; chainId: string };
+/** Привязка к цепочке конструктора (R-39.1) или прямо к модели справочника (R-75) — ровно одно из двух. */
+export type BindCategoryArgs =
+  | { categoryId: string; chainId: string }
+  | { categoryId: string; model: string; resolution?: "2K" | "4K" };
 
 export const useBindCategory = (
   options?: UseMutationOptions<{ processing: CategoryProcessing }, unknown, BindCategoryArgs>
 ) =>
   useMutation<{ processing: CategoryProcessing }, unknown, BindCategoryArgs>(
-    ({ categoryId, chainId }) =>
+    ({ categoryId, ...body }) =>
       axios
         .put<{ processing: CategoryProcessing }>(
           `/explorer/categories/${categoryId}/processing`,
-          { chainId },
+          body,
           defaultApiAxiosParams as AxiosRequestConfig
         )
         .then((r) => r.data),

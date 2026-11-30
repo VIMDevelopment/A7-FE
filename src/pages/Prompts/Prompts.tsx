@@ -25,7 +25,15 @@ import {
   useBindCategory,
   useUnbindCategory,
 } from "../../api/processingApi";
-import { DEFAULT_MODEL_LABEL, describeProcessing, processingOf } from "../../components/prompts/categoryProcessing";
+import {
+  bindArgs,
+  bindingOptions,
+  bindSuccessMessage,
+  DEFAULT_MODEL_LABEL,
+  processingOf,
+  processingSummary,
+  qualityOptions,
+} from "../../components/prompts/categoryProcessing";
 import {
   photomenuPresentation,
   validateNewCategoryName,
@@ -37,13 +45,10 @@ import {
  * («Страница», «Значок»). Хранение и API прежние (promptVersion = название промпта):
  * десктоп на точках синхронизирует справочник с прода и работает без нового релиза.
  */
-const usd = (value?: number) =>
-  value === undefined ? "—" : `$${value.toFixed(3).replace(/0+$/, "").replace(/\.$/, "")}`;
-
 const PromptsPage = () => {
   const queryClient = useQueryClient();
   const { data: profile } = useProfile();
-  // привязка категории к цепочке — платное решение, только админ (R-39.6)
+  // привязка категории к модели или цепочке — платное решение, только админ (R-39.6, R-75.7)
   const isAdmin = canRunExplorer(profile?.roles);
 
   const [activeTab, setActiveTab] = useState("create");
@@ -63,8 +68,9 @@ const PromptsPage = () => {
   const [editBody, setEditBody] = useState("");
   const [editDescription, setEditDescription] = useState("");
 
-  // «Обработка категории» (R-39): цепочка из конструктора
-  const [chainToBind, setChainToBind] = useState<string | undefined>();
+  // «Обработка категории»: модель справочника (R-75) или цепочка из конструктора (R-39)
+  const [bindingChoice, setBindingChoice] = useState<string | undefined>();
+  const [qualityToBind, setQualityToBind] = useState<"2K" | "4K" | undefined>();
 
   // «Удаление»
   const [categoryToDelete, setCategoryToDelete] = useState<{
@@ -84,8 +90,9 @@ const PromptsPage = () => {
   const { data: explorerConfig } = useExplorerConfig({ enabled: isAdmin });
   const bindCategory = useBindCategory({
     onSuccess: ({ processing }) => {
-      showNotification({ type: "success", message: `Категория привязана к цепочке «${processing.chainTitle}»` });
-      setChainToBind(undefined);
+      showNotification({ type: "success", message: bindSuccessMessage(processing) });
+      setBindingChoice(undefined);
+      setQualityToBind(undefined);
       void queryClient.invalidateQueries({ queryKey: ["/prompts"] });
     },
     onError: (err) =>
@@ -131,6 +138,8 @@ const PromptsPage = () => {
     : null;
   const createNameError = validateNewCategoryName(categories, createTitle);
   const currentProcessing = processingOf(selectedCategory as CategoryWithProcessing | undefined);
+  const bindingQuality = qualityOptions(bindingChoice, explorerConfig?.categoryModels);
+  const bindingRequest = bindArgs(selectedCategoryId, bindingChoice, qualityToBind, explorerConfig?.categoryModels);
 
   useEffect(() => {
     if (selectedCategory == null) {
@@ -458,13 +467,13 @@ const PromptsPage = () => {
                       <div className={css.processingTitle}>Обработка категории</div>
                       {currentProcessing ? (
                         <div className={css.hint}>
-                          Цепочка «{currentProcessing.chainTitle}»: {describeProcessing(currentProcessing)}.
+                          {processingSummary(currentProcessing)}.
                           {" "}Привязал {currentProcessing.boundBy},{" "}
                           {new Date(currentProcessing.boundAt).toLocaleDateString("ru-RU")}.
                         </div>
                       ) : (
                         <div className={css.hint}>
-                          По умолчанию — {DEFAULT_MODEL_LABEL}. Привязка к цепочке из
+                          По умолчанию — {DEFAULT_MODEL_LABEL}. Привязка к модели или к цепочке из
                           конструктора меняет модель и цену для всех промптов категории.
                         </div>
                       )}
@@ -472,28 +481,33 @@ const PromptsPage = () => {
                         <div className={css.processingControls}>
                           <Select
                             searchable
-                            label="Цепочка из конструктора"
-                            placeholder="Выберите цепочку"
-                            value={chainToBind}
-                            onChange={(value) => setChainToBind(value ?? undefined)}
-                            options={(explorerConfig?.chains ?? []).map((c) => ({
-                              label: `${c.title} · ${usd(c.estimateUsd)}`,
-                              value: c.id,
-                            }))}
+                            label="Модель или цепочка"
+                            placeholder="Выберите модель или цепочку"
+                            value={bindingChoice}
+                            onChange={(value) => {
+                              setBindingChoice(value ?? undefined);
+                              setQualityToBind(undefined);
+                            }}
+                            options={bindingOptions(explorerConfig)}
                             disabled={bindCategory.isLoading}
                           />
+                          {bindingQuality && (
+                            <Select
+                              label="Качество"
+                              value={qualityToBind ?? "2K"}
+                              onChange={(value) => setQualityToBind(value ?? undefined)}
+                              options={bindingQuality}
+                              disabled={bindCategory.isLoading}
+                            />
+                          )}
                           <div className={css.processingButtons}>
                             <Button
                               className={css.btn}
-                              disabled={!chainToBind || !selectedCategoryId || bindCategory.isLoading}
-                              onClick={() =>
-                                chainToBind &&
-                                selectedCategoryId &&
-                                bindCategory.mutate({ categoryId: selectedCategoryId, chainId: chainToBind })
-                              }
+                              disabled={!bindingRequest || bindCategory.isLoading}
+                              onClick={() => bindingRequest && bindCategory.mutate(bindingRequest)}
                               showSpinner={bindCategory.isLoading}
                             >
-                              {currentProcessing ? "Заменить цепочку" : "Привязать"}
+                              {currentProcessing ? "Заменить" : "Привязать"}
                             </Button>
                             {currentProcessing && (
                               <Popconfirm

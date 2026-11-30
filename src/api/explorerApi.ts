@@ -46,9 +46,20 @@ export type ExplorerChainConfig = {
   } | null>;
 };
 
+/** Модель, которую можно назначить категории напрямую, без цепочки (R-75). */
+export type CategoryModelInfo = {
+  slug: string;
+  title: string;
+  priceUsd: Record<ExplorerResolution, number>;
+  /** модель различает 2К/4К — при привязке выбирается качество */
+  resolutionChoice: boolean;
+};
+
 export type ExplorerConfigResponse = {
   reference: { model: string; priceUsd: Record<ExplorerResolution, number> };
   models: ExplorerModelInfo[];
+  /** модели для привязки к категории (R-75); сервер старше R-75 поле не отдаёт */
+  categoryModels?: CategoryModelInfo[];
   chains: ExplorerChainConfig[];
   /** оценка прогона по ВКЛЮЧЁННЫМ цепочкам (R-19.3) */
   estimateUsd: number;
