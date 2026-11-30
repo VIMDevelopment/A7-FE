@@ -160,10 +160,6 @@
   white-space: pre-wrap;
 }
 
-.versionSelect {
-  width: 100%;
-}
-
 .tooltip {
   display: flex;
   align-items: center;

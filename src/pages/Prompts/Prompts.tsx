@@ -27,6 +27,7 @@ import {
 } from "../../api/processingApi";
 import { DEFAULT_MODEL_LABEL, describeProcessing, processingOf } from "../../components/prompts/categoryProcessing";
 import {
+  photomenuPresentation,
   validateNewCategoryName,
   validateNewPromptName,
 } from "../../components/prompts/promptCatalog";
@@ -270,9 +271,13 @@ const PromptsPage = () => {
   };
 
   const promptOptions = selectedPrompts.map((item: PromptResponseHistoryItem) => ({
-    label: item.promptVersion,
+    label: photomenuPresentation(selectedCategory?.title ?? "", item.promptVersion)?.title
+      ?? item.promptVersion,
     value: item.promptVersion,
   }));
+  const selectedScene = selectedPromptName
+    ? photomenuPresentation(selectedCategory?.title ?? "", selectedPromptName)
+    : undefined;
 
   return (
     <div className={css.container}>
@@ -440,6 +445,9 @@ const PromptsPage = () => {
                       </div>
                     )}
                   </div>
+                  {selectedScene && (
+                    <div className={css.hint}>Фотоменю · {selectedScene.group}</div>
+                  )}
                   {selectedCategoryId && selectedPrompts.length === 0 && (
                     <div className={css.hint}>
                       В категории пока нет промптов — добавьте их во вкладке «Добавить промпт».
