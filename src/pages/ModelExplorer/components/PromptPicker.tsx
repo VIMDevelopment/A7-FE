@@ -21,7 +21,12 @@ import {
   resolvePromptBody,
   sortPromptsByFavorites,
 } from "../promptSelection";
-import { categoriesWithPrompts } from "../../../components/prompts/promptCatalog";
+import {
+  categoriesWithPrompts,
+  matchesCatalogSearch,
+  photomenuPresentation,
+  seriesGroups,
+} from "../../../components/prompts/promptCatalog";
 import css from "../index.module.css";
 
 type Props = {
@@ -31,9 +36,8 @@ type Props = {
 };
 
 /**
- * Выбор промпта для эталона/прогона — тот же принцип, что в модалке улучшения фото:
- * общий справочник, категория → промпт внутри неё (R-38), избранные категории филиала
- * сверху со звёздами, тултип с текстом промпта и описание (R-12/R-13.5).
+ * Выбор промпта для эталона или прогона из общего справочника.
+ * Серии сгруппированы по сюжету, избранное филиала доступно внутри каждой группы.
  */
 const PromptPicker: FC<Props> = ({ disabled, onPromptBodyChange }) => {
   const [selectedPromptId, setSelectedPromptId] = useState<string | undefined>();
@@ -95,8 +99,8 @@ const PromptPicker: FC<Props> = ({ disabled, onPromptBodyChange }) => {
     <div className={css.promptPicker}>
       <Select
         searchable
-        label="Категория"
-        placeholder="Выберите категорию"
+        label="Серия"
+        placeholder="Выберите серию"
         value={selectedPromptId}
         onChange={(value) => {
           const prompt = promptsList.find((p) => p.id === value);
@@ -105,10 +109,8 @@ const PromptPicker: FC<Props> = ({ disabled, onPromptBodyChange }) => {
           setSelectedVersion(version);
           emitChange(prompt, version);
         }}
-        options={sortedPrompts.map((p) => ({
-          label: p.title ?? "",
-          value: p.id ?? "",
-        }))}
+        options={seriesGroups(sortedPrompts)}
+        filterOption={matchesCatalogSearch}
         optionRender={(option) => {
           const id = String(option.value ?? "");
           const isFav = favoriteIdSet.has(id);
@@ -146,14 +148,15 @@ const PromptPicker: FC<Props> = ({ disabled, onPromptBodyChange }) => {
             emitChange(selectedPrompt, value ?? null);
           }}
           options={promptHistory.map((item: PromptResponseHistoryItem) => ({
-            label: item.promptVersion,
+            label: photomenuPresentation(selectedPrompt?.title ?? "", item.promptVersion)?.title
+              ?? item.promptVersion,
             value: item.promptVersion,
           }))}
           optionRender={({ data }) => {
             const item = promptHistory.find((h) => h.promptVersion === data.value);
             return (
               <Tooltip title={item?.promptBody ?? ""} placement="left">
-                <span>{item?.promptVersion ?? data.value}</span>
+                <span>{data.label ?? data.value}</span>
               </Tooltip>
             );
           }}

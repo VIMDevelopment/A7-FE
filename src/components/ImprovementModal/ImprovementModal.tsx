@@ -34,7 +34,7 @@ import {
   useDeleteFavoritePrompt,
   getFavoritePromptsKey,
 } from "../../api/favoritesApi";
-import { promptBodyOf, sceneGroups } from "../prompts/promptCatalog";
+import { matchesCatalogSearch, promptBodyOf, sceneGroups } from "../prompts/promptCatalog";
 import { addLayerPayload } from "../prompts/categoryProcessing";
 import type { PostPhotosAddlayerBody } from "../../apiV2/a7-service/model/postPhotosAddlayerBody";
 import type { PostPhotosImproveBody } from "../../apiV2/a7-service/model/postPhotosImproveBody";
@@ -442,9 +442,7 @@ const ImprovementModal: FC<Props> = ({
                 value={selectedScene}
                 onChange={(value) => setSelectedScene(value ?? undefined)}
                 options={sceneOptions}
-                filterOption={(input, option) =>
-                  (option?.searchText ?? "").includes(input.trim().toLowerCase())
-                }
+                filterOption={matchesCatalogSearch}
                 optionRender={(option) => {
                   const optionScene = scenesByValue.get(String(option.value ?? ""));
                   if (!optionScene) return option.label;
