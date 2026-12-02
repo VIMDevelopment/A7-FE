@@ -59,10 +59,12 @@ export function bindingOptions(
       : `${m.title} · ${usd(m.priceUsd["2K"])}`,
     value: `${MODEL_PREFIX}${m.slug}`,
   }));
-  const chains = (config?.chains ?? []).map((c) => ({
-    label: `${c.title} · ${usd(c.estimateUsd)}`,
-    value: `${CHAIN_PREFIX}${c.id}`,
-  }));
+  const chains = (config?.chains ?? [])
+    .filter((chain) => chain.stepsInfo?.[0]?.kind !== "upscale")
+    .map((chain) => ({
+      label: `${chain.title} · ${usd(chain.estimateUsd)}`,
+      value: `${CHAIN_PREFIX}${chain.id}`,
+    }));
   return [
     { label: "Модели", options: models },
     { label: "Цепочки из конструктора", options: chains },
