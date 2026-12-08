@@ -47,8 +47,8 @@ describe("Привязка категории к цепочке обработк
 });
 
 describe("Модель обработки по умолчанию [R-61]", () => {
-  it("[R-62] без привязки фото обрабатывает grok-imagine-image (v1) за $0.02, ~1 МП", () => {
-    expect(DEFAULT_MODEL_LABEL).toBe("grok-imagine-image ($0.02 за фото, ~1 МП)");
+  it("[R-82] без привязки фото обрабатывает Nano Banana Pro за $0.15, 2К", () => {
+    expect(DEFAULT_MODEL_LABEL).toBe("Nano Banana Pro ($0.15 за фото, 2К)");
   });
 });
 

@@ -2,10 +2,10 @@ import type { BindCategoryArgs, CategoryProcessing, CategoryWithProcessing } fro
 import type { CategoryModelInfo, ExplorerConfigResponse } from "../../api/explorerApi";
 
 /**
- * Модель обработки по умолчанию — категория без привязки к цепочке: с 13.10 вечера grok-imagine-image v1 (R-62),
- * днём — v2 (R-61), раньше — nano-banana-pro. Выбора разрешения в окне улучшения нет. Цена — как в справочнике бэкенда.
+ * Модель обработки по умолчанию — категория без привязки: с 08.12 Nano Banana Pro в 2К (R-82, та же, что на точках);
+ * с 13.10 по 08.12 — grok-imagine-image (R-61, R-62). Выбора разрешения в окне улучшения нет. Цена — как в справочнике бэкенда.
  */
-export const DEFAULT_MODEL_LABEL = "grok-imagine-image ($0.02 за фото, ~1 МП)";
+export const DEFAULT_MODEL_LABEL = "Nano Banana Pro ($0.15 за фото, 2К)";
 
 /** Привязка категории или null — без привязки обработка идёт моделью по умолчанию (R-39.3, R-61). */
 export function processingOf(
