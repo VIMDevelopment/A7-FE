@@ -18,7 +18,7 @@ describe("[R-61] модель обработки по умолчанию в ве
     expect(modal).toMatch(/addLayerPayload\(/);
   });
 
-  it.each(TEXTS)("[R-61] %s называет модель по умолчанию из DEFAULT_MODEL_LABEL, не nano-banana-pro", (file) => {
+  it.each(TEXTS)("[R-61][R-82] %s называет модель по умолчанию из DEFAULT_MODEL_LABEL, а не зашитым в текст именем", (file) => {
     const text = read(file);
     expect(text).not.toMatch(/nano-banana/i);
     expect(text).toMatch(/DEFAULT_MODEL_LABEL/);
