@@ -47,7 +47,7 @@ async function openBitmap(asset: Blob) {
   }
   const url = URL.createObjectURL(asset);
   try {
-    const image = new Image();
+    const image = new window.Image();
     image.src = url;
     await image.decode();
     return { image };
