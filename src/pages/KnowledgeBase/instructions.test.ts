@@ -2,6 +2,22 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { KNOWLEDGE_CATEGORIES } from "./instructions";
 import { PublicRoutes } from "../../routes/routes";
+import { articleMatchesQuery, normalizeSearch } from "./search";
+
+it("[R-50] вошедшие находят по слову «лицо» статью о поиске только в программе точки", () => {
+  const category = KNOWLEDGE_CATEGORIES.find(
+    ({ title }) => title === "Поиск по лицу (программа точки)"
+  );
+  const article = category?.articles.find(({ title }) => title === "Поиск фотографий по лицу");
+
+  expect(article).toBeDefined();
+  expect(category?.routePath).toBeUndefined();
+  expect(article?.paragraphs?.[0]).toMatch(/только в программе Wanmax на компьютере точки/i);
+  expect(article?.paragraphs?.[0]).toMatch(/на сайте его нет/i);
+  expect(article?.screenshots ?? []).toEqual([]);
+  expect(category?.articles.filter((item) => articleMatchesQuery(item, normalizeSearch("лицо"))))
+    .toContain(article);
+});
 
 const prompts = KNOWLEDGE_CATEGORIES.find((category) => category.id === "prompts");
 const guide = prompts?.articles.find((article) => article.id === "neural-networks-guide");

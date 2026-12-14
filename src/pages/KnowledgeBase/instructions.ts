@@ -1,4 +1,5 @@
 import { PublicRoutes } from "../../routes/routes";
+import { POINT_FACE_SEARCH_ARTICLE } from "./pointFaceSearch";
 
 export type KnowledgeScreenshot = {
   src: string;
@@ -317,6 +318,11 @@ export const KNOWLEDGE_CATEGORIES: KnowledgeCategory[] = [
         ],
       },
     ],
+  },
+  {
+    id: "point-face-search-guide",
+    title: "Поиск по лицу (программа точки)",
+    articles: [POINT_FACE_SEARCH_ARTICLE],
   },
   {
     id: "settings",

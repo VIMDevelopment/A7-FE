@@ -25,6 +25,7 @@ const offenders = (pattern: RegExp, allowed: string[] = []) =>
 
 // Политика конфиденциальности — общий документ оператора: описывает поиск по лицу НА ТОЧКЕ.
 const POLICY = "src/pages/Policy/policyContent.ts";
+const POINT_FACE_SEARCH_ARTICLE = "src/pages/KnowledgeBase/pointFaceSearch.ts";
 
 describe("[R-50] в вебе нет распознавания лиц", () => {
   it("[R-50] библиотеки распознавания нет в зависимостях", () => {
@@ -41,8 +42,8 @@ describe("[R-50] в вебе нет распознавания лиц", () => {
     expect(offenders(/face-api|faceDetection|descriptor|\/weights|Recognition/i)).toEqual([]);
   });
 
-  it("[R-50] тексты сайта не описывают распознавание в вебе", () => {
-    expect(offenders(/распознаван/i, [POLICY])).toEqual([]);
+  it("[R-50] упоминания распознавания есть только в политике и статье о программе точки", () => {
+    expect(offenders(/распознаван/i, [POLICY, POINT_FACE_SEARCH_ARTICLE])).toEqual([]);
     expect(readFileSync(join(ROOT, POLICY), "utf-8")).not.toMatch(/онлайн-поиск фотографий по изображению лица/i);
   });
 });
