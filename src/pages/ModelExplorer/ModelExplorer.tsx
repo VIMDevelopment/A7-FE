@@ -27,11 +27,11 @@ import PromptPicker from "./components/PromptPicker";
 import ChainConfigurator from "./components/ChainConfigurator";
 import css from "./index.module.css";
 
-// Изолированный тест №672. Промпт и референс импортирует администратор локально.
-const GRU_MODEL = "xai/grok-imagine-image";
+// Тестовые пресеты хранятся локально в браузере администратора.
+const GROK_MODEL = "xai/grok-imagine-image";
 function isOnlyGrok(chains: Array<{ enabled: boolean; steps: Array<{ model: string }> }>) {
   const active = chains.filter(({ enabled }) => enabled);
-  return active.length === 1 && active[0].steps.length === 1 && active[0].steps[0].model === GRU_MODEL;
+  return active.length === 1 && active[0].steps.length === 1 && active[0].steps[0].model === GROK_MODEL;
 }
 function gruFrame(width: number, height: number) {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
@@ -53,51 +53,104 @@ async function openBitmap(asset: Blob) {
     return { image };
   } finally { URL.revokeObjectURL(url); }
 }
-async function composeGru672(clean: Blob, reference: Blob): Promise<File> {
+async function composeReferencePhoto(
+  clean: Blob,
+  reference: Blob,
+  fileName: string,
+  draw: (canvas: HTMLCanvasElement, subject: ImageBitmap | HTMLImageElement, inset: ImageBitmap | HTMLImageElement) => void
+): Promise<File> {
   if (!/^image\/(jpeg|png|webp)$/.test(clean.type)) throw new Error("Выберите JPEG, PNG или WebP.");
   const { image: subject } = await openBitmap(clean);
   try {
-    const { image: gru } = await openBitmap(reference);
+    const { image: inset } = await openBitmap(reference);
     try {
-      if (gru.width !== 750 || gru.height !== 1160) throw new Error("Референс №646 повреждён.");
-      const frame = gruFrame(subject.width, subject.height);
       const canvas = document.createElement("canvas");
-      canvas.width = frame.width;
-      canvas.height = frame.height;
-      const ctx = canvas.getContext("2d", { alpha: false });
-      if (!ctx) throw new Error("Не удалось подготовить снимок в браузере.");
-      ctx.imageSmoothingQuality = "high";
-      const scale = Math.max(frame.width / subject.width, frame.height / subject.height);
-      const w = subject.width * scale;
-      const h = subject.height * scale;
-      const x = Math.round((frame.width - w) / 2) + frame.shift;
-      const y = Math.round((frame.height - h) / 2);
-      if (x > 0) {
-        const strip = Math.max(1, Math.min(32, Math.round(subject.width * 0.015)));
-        ctx.drawImage(subject, 0, 0, strip, subject.height, 0, y, x + 2, h);
-      }
-      ctx.drawImage(subject, x, y, w, h);
-      ctx.drawImage(gru, frame.left, frame.top, frame.characterWidth, gru.height * frame.characterWidth / gru.width);
+      draw(canvas, subject, inset);
       return await new Promise<File>((resolve, reject) => canvas.toBlob(blob => {
         if (!blob || blob.type !== "image/jpeg") return reject(new Error("Не удалось собрать входной JPEG."));
-        resolve(new File([blob], "gru-672-auto.jpg", { type: "image/jpeg" }));
+        resolve(new File([blob], fileName, { type: "image/jpeg" }));
       }, "image/jpeg", 0.9));
-    } finally { if ("close" in gru) gru.close(); }
+    } finally { if ("close" in inset) inset.close(); }
   } finally { if ("close" in subject) subject.close(); }
 }
 
-type Gru672Preset = { version: 1; prompt: string; referencePng: string };
-const promptDigest = "54ce7faec89aeb837e2b177253733f9f01a24a8627e51dbe1935d7ca5a392fb7";
-const referenceDigest = "b004058965ea73a6f51de5c057c6383fea3f986076f1defc34a3cb63b30c0e12";
-const maxBytes = 1_200_000;
-const storageKey = (account: string) => `wanmax.explorer.gru672.v1.${account}`;
+function getPhotoContext(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext("2d", { alpha: false });
+  if (!ctx) throw new Error("Не удалось подготовить снимок в браузере.");
+  ctx.imageSmoothingQuality = "high";
+  return ctx;
+}
 
-function parsePreset(input: string): Gru672Preset {
+function composeGru672(clean: Blob, reference: Blob): Promise<File> {
+  return composeReferencePhoto(clean, reference, "gru-672-auto.jpg", (canvas, subject, gru) => {
+    if (gru.width !== 750 || gru.height !== 1160) throw new Error("Референс №646 повреждён.");
+    const frame = gruFrame(subject.width, subject.height);
+    canvas.width = frame.width;
+    canvas.height = frame.height;
+    const ctx = getPhotoContext(canvas);
+    const scale = Math.max(frame.width / subject.width, frame.height / subject.height);
+    const w = subject.width * scale;
+    const h = subject.height * scale;
+    const x = Math.round((frame.width - w) / 2) + frame.shift;
+    const y = Math.round((frame.height - h) / 2);
+    if (x > 0) {
+      const strip = Math.max(1, Math.min(32, Math.round(subject.width * 0.015)));
+      ctx.drawImage(subject, 0, 0, strip, subject.height, 0, y, x + 2, h);
+    }
+    ctx.drawImage(subject, x, y, w, h);
+    ctx.drawImage(gru, frame.left, frame.top, frame.characterWidth, gru.height * frame.characterWidth / gru.width);
+  });
+}
+
+function composePua(clean: Blob, reference: Blob): Promise<File> {
+  return composeReferencePhoto(clean, reference, "pua-test-auto.jpg", (canvas, subject, pua) => {
+    if (pua.width !== 358 || pua.height !== 477) throw new Error("Референс Пуа повреждён.");
+    const scale = Math.min(1, 2160 / Math.max(subject.width, subject.height));
+    canvas.width = Math.max(1, Math.round(subject.width * scale));
+    canvas.height = Math.max(1, Math.round(subject.height * scale));
+    const ctx = getPhotoContext(canvas);
+    ctx.drawImage(subject, 0, 0, canvas.width, canvas.height);
+
+    const insetScale = Math.min(canvas.width / 2160, canvas.height / 1440);
+    const insetWidth = pua.width * insetScale;
+    const insetHeight = pua.height * insetScale;
+    ctx.drawImage(pua, canvas.width - insetWidth - 39 * insetScale,
+      canvas.height - insetHeight - 40 * insetScale, insetWidth, insetHeight);
+  });
+}
+
+type ReferencePreset = { version: 1; prompt: string; referencePng: string };
+const referencePresets = {
+  gru: {
+    storageId: "gru672",
+    title: "Грю №672",
+    description: "Грю №646 подставится автоматически из пресета этого браузера.",
+    referenceLabel: "№646",
+    promptDigest: "54ce7faec89aeb837e2b177253733f9f01a24a8627e51dbe1935d7ca5a392fb7",
+    referenceDigest: "b004058965ea73a6f51de5c057c6383fea3f986076f1defc34a3cb63b30c0e12",
+    compose: composeGru672,
+  },
+  pua: {
+    storageId: "moana-pua",
+    title: "Моана и Пуа",
+    description: "Референс Пуа подставится автоматически из пресета этого браузера.",
+    referenceLabel: "Пуа",
+    promptDigest: "4f88e6ca21e7c53affec5384a44bf98cf9686cc89f7c1def7e92197fe17e6de0",
+    referenceDigest: "3b7f383c2c8712f28d24479618c3db5916483960f8688c2dd819880e659e7605",
+    compose: composePua,
+  },
+} as const;
+type PresetKind = keyof typeof referencePresets;
+const maxBytes = 1_200_000;
+const storageKey = (account: string, kind: PresetKind) =>
+  `wanmax.explorer.${referencePresets[kind].storageId}.v1.${account}`;
+
+function parsePreset(input: string): ReferencePreset {
   if (input.length > maxBytes) throw new Error("Файл пресета слишком большой.");
-  const value = JSON.parse(input) as Partial<Gru672Preset> | null;
+  const value = JSON.parse(input) as Partial<ReferencePreset> | null;
   if (!value || value.version !== 1 || typeof value.prompt !== "string" ||
       typeof value.referencePng !== "string" || value.prompt.length > 4000) {
-    throw new Error("Выберите файл тестового пресета №672.");
+    throw new Error("Выберите файл тестового пресета.");
   }
   return { version: 1, prompt: value.prompt, referencePng: value.referencePng };
 }
@@ -107,28 +160,29 @@ async function digest(data: Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function validatePreset(preset: Gru672Preset): Promise<Blob> {
-  if (await digest(new TextEncoder().encode(preset.prompt)) !== promptDigest) {
-    throw new Error("Текст пресета отличается от одобренного №672.");
+async function validatePreset(preset: ReferencePreset, kind: PresetKind): Promise<Blob> {
+  const settings = referencePresets[kind];
+  if (await digest(new TextEncoder().encode(preset.prompt)) !== settings.promptDigest) {
+    throw new Error(`Текст не совпадает с пресетом «${settings.title}».`);
   }
   const bytes = Uint8Array.from(atob(preset.referencePng), c => c.charCodeAt(0));
-  if (await digest(bytes) !== referenceDigest) {
-    throw new Error("Референс отличается от одобренного №646.");
+  if (await digest(bytes) !== settings.referenceDigest) {
+    throw new Error(`Референс не совпадает с пресетом «${settings.title}».`);
   }
   return new Blob([bytes], { type: "image/png" });
 }
 
-async function importPreset(account: string, file: File): Promise<Gru672Preset> {
+async function importPreset(account: string, file: File, kind: PresetKind): Promise<ReferencePreset> {
   if (file.size > maxBytes) throw new Error("Файл пресета слишком большой.");
   const preset = parsePreset(await file.text());
-  await validatePreset(preset);
-  localStorage.setItem(storageKey(account), JSON.stringify(preset));
+  await validatePreset(preset, kind);
+  localStorage.setItem(storageKey(account, kind), JSON.stringify(preset));
   return preset;
 }
 
-function readPreset(account: string): Gru672Preset | null {
+function readPreset(account: string, kind: PresetKind): ReferencePreset | null {
   try {
-    const input = localStorage.getItem(storageKey(account));
+    const input = localStorage.getItem(storageKey(account, kind));
     return input ? parsePreset(input) : null;
   } catch { return null; }
 }
@@ -149,26 +203,34 @@ const ModelExplorerPage: FC = () => {
 
   const { data: config, refetch: refreshConfig } = useExplorerConfig();
   const account = isRunner ? profile?.email : undefined;
-  const [localGruPreset, setLocalGruPreset] = useState<{ account: string; preset: Gru672Preset } | null>(null);
-  const gruPreset = localGruPreset?.account === account ? localGruPreset?.preset : undefined;
-  const gruChainReady = config !== undefined && isOnlyGrok(config.chains);
-  const [installingGru, setInstallingGru] = useState(false);
-  const [preparingGru, setPreparingGru] = useState(false);
-  const preparingGruRef = useRef(false);
+  const [localPresets, setLocalPresets] = useState<{
+    account: string;
+    presets: Partial<Record<PresetKind, ReferencePreset | null>>;
+  } | null>(null);
+  const installedPresets = localPresets?.account === account ? localPresets?.presets : undefined;
+  const presetChainReady = config !== undefined && isOnlyGrok(config.chains);
+  const [installingPreset, setInstallingPreset] = useState(false);
+  const [preparingPreset, setPreparingPreset] = useState(false);
+  const startingPreset = useRef(false);
   useEffect(() => {
-    const preset = account ? readPreset(account) : null;
-    setLocalGruPreset(account && preset ? { account, preset } : null);
+    setLocalPresets(account ? {
+      account,
+      presets: { gru: readPreset(account, "gru"), pua: readPreset(account, "pua") },
+    } : null);
   }, [account]);
-  const installGruPreset = async (selected: File, user: string) => {
-    setInstallingGru(true);
+  const installReferencePreset = async (selected: File, user: string, kind: PresetKind) => {
+    setInstallingPreset(true);
     try {
-      const preset = await importPreset(user, selected);
-      setLocalGruPreset({ account: user, preset });
-      showNotification({ type: "success", message: "Пресет Грю №672 сохранён в этом браузере." });
+      const preset = await importPreset(user, selected, kind);
+      setLocalPresets(current => ({
+        account: user,
+        presets: { ...(current?.account === user ? current.presets : {}), [kind]: preset },
+      }));
+      showNotification({ type: "success", message: `Пресет «${referencePresets[kind].title}» сохранён в этом браузере.` });
     } catch (err) {
-      showNotification({ type: "error", message: err instanceof Error ? err.message : "Не удалось загрузить пресет №672." });
+      showNotification({ type: "error", message: err instanceof Error ? err.message : "Не удалось загрузить пресет." });
     } finally {
-      setInstallingGru(false);
+      setInstallingPreset(false);
     }
   };
 
@@ -183,7 +245,9 @@ const ModelExplorerPage: FC = () => {
   const [reference, setReference] = useState<ExplorerReference | null>(null);
   const [referenceCached, setReferenceCached] = useState(false);
   // окно подтверждения суммы: прогон против эталона или быстрый без эталона (R-35)
-  const [confirmMode, setConfirmMode] = useState<"reference" | "direct" | "gru" | null>(null);
+  const [confirmMode, setConfirmMode] = useState<"reference" | "direct" | PresetKind | null>(null);
+  const presetKind = confirmMode === "gru" || confirmMode === "pua" ? confirmMode : null;
+  const presetToConfirm = presetKind ? referencePresets[presetKind] : null;
   const [referenceError, setReferenceError] = useState<string | null>(null);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"run" | "configurator" | "history">("run");
@@ -254,23 +318,23 @@ const ModelExplorerPage: FC = () => {
     onSuccess: onRunStarted,
     onError: onRunStartError,
   });
-  const runStarting = startRun.isLoading || startRunDirect.isLoading || preparingGru;
-  const startGruRun = async (clean: File, preset: Gru672Preset, confirmedUsd: number) => {
-    if (preparingGruRef.current) return;
-    preparingGruRef.current = true;
-    setPreparingGru(true);
+  const runStarting = startRun.isLoading || startRunDirect.isLoading || preparingPreset;
+  const startPresetRun = async (clean: File, preset: ReferencePreset, kind: PresetKind, confirmedUsd: number) => {
+    if (startingPreset.current) return;
+    startingPreset.current = true;
+    setPreparingPreset(true);
     try {
-      const prepared = await composeGru672(clean, await validatePreset(preset));
+      const prepared = await referencePresets[kind].compose(clean, await validatePreset(preset, kind));
       const { data: latest, isError } = await refreshConfig();
       if (isError || !latest || !isOnlyGrok(latest.chains) || latest.estimateUsd !== confirmedUsd) {
-        throw new Error("Цепочка или цена изменилась. Прогон №672 не отправлен.");
+        throw new Error("Цепочка или цена изменилась. Прогон не отправлен.");
       }
-      startRunDirect.mutate({ photo: prepared, prompt: preset.prompt, confirmEstimateUsd: confirmedUsd });
+      await startRunDirect.mutateAsync({ photo: prepared, prompt: preset.prompt, confirmEstimateUsd: confirmedUsd }).catch(() => undefined);
     } catch (err) {
-      showNotification({ type: "error", message: err instanceof Error ? err.message : "Не удалось подготовить прогон №672." });
+      showNotification({ type: "error", message: err instanceof Error ? err.message : "Не удалось запустить пресет." });
     } finally {
-      setPreparingGru(false);
-      preparingGruRef.current = false;
+      setPreparingPreset(false);
+      startingPreset.current = false;
     }
   };
 
@@ -477,36 +541,39 @@ const ModelExplorerPage: FC = () => {
                   {`Прогнать без эталона (~${usd(estimate)})`}
                 </Button>
               </div>
-              {account && (
-                <section aria-label="Тестовый пресет Грю №672">
-                  <label className={css.label}>Тестовый пресет Грю №672</label>
-                  {gruPreset ? (
-                    <>
-                      <Alert type={gruChainReady ? "info" : "warning"} showIcon
-                        message={gruChainReady
-                          ? "Грю №646 подставится автоматически из пресета этого браузера."
-                          : "Для прогона №672 нужен единственный шаг Grok Imagine, без увеличения."}
-                        description="Загружайте чистое фото ребёнка. Пресет не меняет общий промпт и настройки цепочек."
-                      />
-                      <Button disabled={!file || !gruChainReady || overLimit || runStarting || createReference.isLoading}
-                        onClick={() => setConfirmMode("gru")}>
-                        {`Прогнать №672 на Grok (~${usd(estimate)})`}
-                      </Button>
-                    </>
-                  ) : (
-                    <label>
-                      Импортировать файл пресета №672
-                      <input type="file" accept=".json,application/json" disabled={installingGru || runStarting}
-                        onChange={(e) => {
-                          const selected = e.currentTarget.files?.[0];
-                          e.currentTarget.value = "";
-                          if (selected) void installGruPreset(selected, account);
-                        }}
-                      />
-                    </label>
-                  )}
-                </section>
-              )}
+              {account && (["gru", "pua"] as const).map(kind => {
+                const preset = referencePresets[kind];
+                return (
+                  <section key={kind} aria-label={`Тестовый пресет ${preset.title}`}>
+                    <label className={css.label}>{`Тестовый пресет ${preset.title}`}</label>
+                    {installedPresets?.[kind] ? (
+                      <>
+                        <Alert type={presetChainReady ? "info" : "warning"} showIcon
+                          message={presetChainReady
+                            ? preset.description
+                            : "Для тестового пресета нужен единственный шаг Grok Imagine без увеличения."}
+                          description="Загружайте чистое фото ребёнка."
+                        />
+                        <Button disabled={!file || !presetChainReady || overLimit || runStarting || createReference.isLoading}
+                          onClick={() => setConfirmMode(kind)}>
+                          {`Прогнать ${kind === "gru" ? "№672" : "с Пуа"} на Grok (~${usd(estimate)})`}
+                        </Button>
+                      </>
+                    ) : (
+                      <label>
+                        {`Импортировать файл пресета ${preset.title}`}
+                        <input type="file" accept=".json,application/json" disabled={installingPreset || runStarting}
+                          onChange={(e) => {
+                            const selected = e.currentTarget.files?.[0];
+                            e.currentTarget.value = "";
+                            if (selected) void installReferencePreset(selected, account, kind);
+                          }}
+                        />
+                      </label>
+                    )}
+                  </section>
+                );
+              })}
               {referenceError && (
                 <Alert
                   type="error"
@@ -638,15 +705,16 @@ const ModelExplorerPage: FC = () => {
 
       <Modal
         title={
-          confirmMode === "gru" ? "Подтверждение теста Грю №672"
+          presetToConfirm ? `Подтверждение теста «${presetToConfirm.title}»`
             : confirmMode === "direct" ? "Подтверждение платного прогона без эталона"
             : "Подтверждение платного прогона"
         }
         open={confirmMode !== null}
         onOk={() => {
           if (estimate === undefined) return;
-          if (confirmMode === "gru") {
-            if (file && gruPreset && gruChainReady) void startGruRun(file, gruPreset, estimate);
+          if (presetKind) {
+            const preset = installedPresets?.[presetKind];
+            if (file && preset && presetChainReady) void startPresetRun(file, preset, presetKind, estimate);
           } else if (confirmMode === "direct") {
             if (file) startRunDirect.mutate({ photo: file, prompt, confirmEstimateUsd: estimate });
           } else if (reference) {
@@ -663,8 +731,8 @@ const ModelExplorerPage: FC = () => {
           {config?.chains.filter((c) => c.enabled).length ?? "…"} шт.) — разрешение у
           каждого шага своё, из конфигуратора. Расчётная стоимость — <b>{usd(estimate)}</b>{" "}
           (лимит {usd(config?.limitUsd)}).{" "}
-          {confirmMode === "gru"
-            ? "В Grok уйдут точный текст №672 и фото с автоматически добавленным референсом №646. Эталон и увеличение не запускаются."
+          {presetToConfirm
+            ? `В Grok уйдут текст пресета и фото с автоматически добавленным референсом ${presetToConfirm.referenceLabel}. Эталон и увеличение не запускаются.`
             : confirmMode === "direct"
               ? `Эталон ${config?.reference.model ?? "nano-banana-pro"} не запрашивается — результаты сравниваются с исходником.`
             : "Эталон уже оплачен и повторно не тарифицируется."}
