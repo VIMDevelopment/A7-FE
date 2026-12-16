@@ -241,12 +241,15 @@ const ModelExplorerPage: FC = () => {
   const [catalogPrompt, setCatalogPrompt] = useState<string | undefined>();
   const [ownPrompt, setOwnPrompt] = useState("");
   const prompt = effectivePrompt(promptSource, catalogPrompt, ownPrompt);
+  const puaDraftPrompt = promptSource === "own" ? ownPrompt.trim() : "";
+  const puaDraftReady = puaDraftPrompt.length > 0 && puaDraftPrompt.length <= 4000;
   const [resolution, setResolution] = useState<ExplorerResolution>("2K");
   const [reference, setReference] = useState<ExplorerReference | null>(null);
   const [referenceCached, setReferenceCached] = useState(false);
   // окно подтверждения суммы: прогон против эталона или быстрый без эталона (R-35)
-  const [confirmMode, setConfirmMode] = useState<"reference" | "direct" | PresetKind | null>(null);
-  const presetKind = confirmMode === "gru" || confirmMode === "pua" ? confirmMode : null;
+  const [confirmMode, setConfirmMode] = useState<"reference" | "direct" | "pua-draft" | PresetKind | null>(null);
+  const isPuaDraft = confirmMode === "pua-draft";
+  const presetKind = isPuaDraft ? "pua" : confirmMode === "gru" || confirmMode === "pua" ? confirmMode : null;
   const presetToConfirm = presetKind ? referencePresets[presetKind] : null;
   const [referenceError, setReferenceError] = useState<string | null>(null);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
@@ -319,7 +322,9 @@ const ModelExplorerPage: FC = () => {
     onError: onRunStartError,
   });
   const runStarting = startRun.isLoading || startRunDirect.isLoading || preparingPreset;
-  const startPresetRun = async (clean: File, preset: ReferencePreset, kind: PresetKind, confirmedUsd: number) => {
+  const startPresetRun = async (
+    clean: File, preset: ReferencePreset, kind: PresetKind, confirmedUsd: number, runPrompt = preset.prompt
+  ) => {
     if (startingPreset.current) return;
     startingPreset.current = true;
     setPreparingPreset(true);
@@ -329,7 +334,7 @@ const ModelExplorerPage: FC = () => {
       if (isError || !latest || !isOnlyGrok(latest.chains) || latest.estimateUsd !== confirmedUsd) {
         throw new Error("Цепочка или цена изменилась. Прогон не отправлен.");
       }
-      await startRunDirect.mutateAsync({ photo: prepared, prompt: preset.prompt, confirmEstimateUsd: confirmedUsd }).catch(() => undefined);
+      await startRunDirect.mutateAsync({ photo: prepared, prompt: runPrompt, confirmEstimateUsd: confirmedUsd }).catch(() => undefined);
     } catch (err) {
       showNotification({ type: "error", message: err instanceof Error ? err.message : "Не удалось запустить пресет." });
     } finally {
@@ -543,6 +548,7 @@ const ModelExplorerPage: FC = () => {
               </div>
               {account && (["gru", "pua"] as const).map(kind => {
                 const preset = referencePresets[kind];
+                const canRunPreset = !!file && presetChainReady && !overLimit && !runStarting && !createReference.isLoading;
                 return (
                   <section key={kind} aria-label={`Тестовый пресет ${preset.title}`}>
                     <label className={css.label}>{`Тестовый пресет ${preset.title}`}</label>
@@ -554,10 +560,15 @@ const ModelExplorerPage: FC = () => {
                             : "Для тестового пресета нужен единственный шаг Grok Imagine без увеличения."}
                           description="Загружайте чистое фото ребёнка."
                         />
-                        <Button disabled={!file || !presetChainReady || overLimit || runStarting || createReference.isLoading}
+                        <Button disabled={!canRunPreset}
                           onClick={() => setConfirmMode(kind)}>
                           {`Прогнать ${kind === "gru" ? "№672" : "с Пуа"} на Grok (~${usd(estimate)})`}
                         </Button>
+                        {kind === "pua" && promptSource === "own" && (
+                          <Button disabled={!canRunPreset || !puaDraftReady} onClick={() => setConfirmMode("pua-draft")}>
+                            {`Прогнать с Пуа и своим текстом (~${usd(estimate)})`}
+                          </Button>
+                        )}
                       </>
                     ) : (
                       <label>
@@ -705,7 +716,8 @@ const ModelExplorerPage: FC = () => {
 
       <Modal
         title={
-          presetToConfirm ? `Подтверждение теста «${presetToConfirm.title}»`
+          isPuaDraft ? "Подтверждение теста Пуа со своим текстом"
+            : presetToConfirm ? `Подтверждение теста «${presetToConfirm.title}»`
             : confirmMode === "direct" ? "Подтверждение платного прогона без эталона"
             : "Подтверждение платного прогона"
         }
@@ -714,7 +726,9 @@ const ModelExplorerPage: FC = () => {
           if (estimate === undefined) return;
           if (presetKind) {
             const preset = installedPresets?.[presetKind];
-            if (file && preset && presetChainReady) void startPresetRun(file, preset, presetKind, estimate);
+            if (file && preset && presetChainReady && (!isPuaDraft || puaDraftReady)) {
+              void startPresetRun(file, preset, presetKind, estimate, isPuaDraft ? puaDraftPrompt : preset.prompt);
+            }
           } else if (confirmMode === "direct") {
             if (file) startRunDirect.mutate({ photo: file, prompt, confirmEstimateUsd: estimate });
           } else if (reference) {
@@ -732,7 +746,7 @@ const ModelExplorerPage: FC = () => {
           каждого шага своё, из конфигуратора. Расчётная стоимость — <b>{usd(estimate)}</b>{" "}
           (лимит {usd(config?.limitUsd)}).{" "}
           {presetToConfirm
-            ? `В Grok уйдут текст пресета и фото с автоматически добавленным референсом ${presetToConfirm.referenceLabel}. Эталон и увеличение не запускаются.`
+            ? `В Grok уйдут ${isPuaDraft ? "текст из поля «Свой текст»" : "текст пресета"} и фото с автоматически добавленным референсом ${presetToConfirm.referenceLabel}. Эталон и увеличение не запускаются.`
             : confirmMode === "direct"
               ? `Эталон ${config?.reference.model ?? "nano-banana-pro"} не запрашивается — результаты сравниваются с исходником.`
             : "Эталон уже оплачен и повторно не тарифицируется."}
