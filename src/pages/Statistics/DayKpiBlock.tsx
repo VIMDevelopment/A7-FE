@@ -53,7 +53,15 @@ const DayKpiBlock = ({ projectId, from, to }: Props) => {
       ) : isLoading ? (
         <Skeleton active paragraph={{ rows: 2 }} />
       ) : (
-        <Table rowKey="key" columns={columns} dataSource={rows} pagination={false} size="small" scroll={{ x: true }} />
+        <Table
+          className={css.kpiTable}
+          rowKey="key"
+          columns={columns}
+          dataSource={rows}
+          pagination={false}
+          size="small"
+          scroll={{ x: "max-content" }}
+        />
       )}
       {isError && <div className={css.cardHint}>Не удалось загрузить итоги дней — обновите страницу.</div>}
       <div className={css.cardHint}>
