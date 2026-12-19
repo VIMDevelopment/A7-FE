@@ -120,6 +120,12 @@
   box-shadow: var(--shadow-sm);
 }
 
+/* узкий экран: таблица прокручивается вбок, заголовки и «нет данных» не рвутся по словам */
+.kpiTable :global(th),
+.kpiTable :global(td) {
+  white-space: nowrap;
+}
+
 .kpiMuted {
   font-size: 12px;
   font-weight: 400;
