@@ -1,0 +1,68 @@
+import React, { useMemo } from "react";
+import { Skeleton, Table } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import css from "./index.module.css";
+import { useGetDayKpi } from "../../api/dayKpiApi";
+import { DAY_KPI_COLUMNS, DASH, MAX_KPI_DAYS, NO_DATA, dayCount, dayKpiRows, type DayKpiRow } from "./dayKpi";
+
+type Props = {
+  projectId: string;
+  /** ГГГГ-ММ-ДД */
+  from: string;
+  /** ГГГГ-ММ-ДД */
+  to: string;
+};
+
+const columns: ColumnsType<DayKpiRow> = [
+  {
+    key: "date",
+    title: "День",
+    render: (_value, row) => (
+      <div>
+        <div>{row.date}</div>
+        {row.updatedAt && <div className={css.kpiMuted}>{row.updatedAt}</div>}
+      </div>
+    ),
+  },
+  ...DAY_KPI_COLUMNS.map((column) => ({
+    key: column.key,
+    dataIndex: column.key,
+    align: "right" as const,
+    title: (
+      <div>
+        <div>{column.title}</div>
+        {column.hint && <div className={css.kpiMuted}>{column.hint}</div>}
+      </div>
+    ),
+    render: (value: string) => (value === NO_DATA ? <span className={css.kpiMuted}>{value}</span> : value),
+  })),
+];
+
+/** [R-87] Блок «Параметры KPI»: итоги дней, которые прислали программы точек филиала. */
+const DayKpiBlock = ({ projectId, from, to }: Props) => {
+  const tooLong = dayCount(from, to) > MAX_KPI_DAYS;
+  const params = projectId && !tooLong ? { projectId, from, to } : undefined;
+  const { data, isLoading, isError } = useGetDayKpi(params);
+  const rows = useMemo(() => dayKpiRows(from, to, data?.data.days), [from, to, data]);
+
+  return (
+    <div className={css.kpiCard}>
+      <div className={css.cardLabel}>Параметры KPI</div>
+      {tooLong ? (
+        <div className={css.cardHint}>Период больше года — выберите период короче.</div>
+      ) : isLoading ? (
+        <Skeleton active paragraph={{ rows: 2 }} />
+      ) : (
+        <Table rowKey="key" columns={columns} dataSource={rows} pagination={false} size="small" scroll={{ x: true }} />
+      )}
+      {isError && <div className={css.cardHint}>Не удалось загрузить итоги дней — обновите страницу.</div>}
+      <div className={css.cardHint}>
+        Итог дня считает и присылает программа точки — те же числа, что в её окне. «{NO_DATA}» — точка ещё не прислала
+        итог за этот день (старая версия программы, не было связи) или показатель не посчитан; «{DASH}» — делить не на
+        что (0 детей или 0 отснятых).
+      </div>
+    </div>
+  );
+};
+
+export default DayKpiBlock;
