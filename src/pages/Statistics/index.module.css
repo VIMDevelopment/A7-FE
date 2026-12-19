@@ -108,6 +108,30 @@
   color: var(--color-text);
 }
 
+.kpiCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 24px;
+  max-width: 960px;
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+/* узкий экран: таблица прокручивается вбок, заголовки и «нет данных» не рвутся по словам */
+.kpiTable :global(th),
+.kpiTable :global(td) {
+  white-space: nowrap;
+}
+
+.kpiMuted {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
 .emptyState {
   font-size: 16px;
   color: var(--color-text-secondary);
@@ -117,6 +141,7 @@
   .selectWrapper,
   .dateRangeWrapper,
   .card,
+  .kpiCard,
   .metricsGrid {
     max-width: 100%;
   }

@@ -12,6 +12,7 @@ import { UserRolesItem } from "../../apiV2/a7-service/model";
 import Select from "../../components/Select/Select";
 import { formatUTCDate } from "../../lib/formatters/date";
 import { CostTotalReport, describeCostTotal } from "./costTotal";
+import DayKpiBlock from "./DayKpiBlock";
 
 const { RangePicker } = DatePicker;
 
@@ -171,6 +172,14 @@ const StatisticsPage = () => {
               </div>
             ))}
           </div>
+
+          {selectedProjectId && (
+            <DayKpiBlock
+              projectId={selectedProjectId}
+              from={dateRange[0].format("YYYY-MM-DD")}
+              to={dateRange[1].format("YYYY-MM-DD")}
+            />
+          )}
         </div>
       )}
     </div>
