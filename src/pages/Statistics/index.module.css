@@ -161,20 +161,26 @@
   }
 }
 
-/* [R-90.1] [R-90.3] кнопка «Фильтры» и рядом одной строкой то, что выбрано */
+/* [R-90.1] [R-90.3] кнопка «Фильтры» и рядом то, что выбрано; не помещается рядом (телефон) — под кнопкой
+   и переносится целиком, без многоточия: на 390 px многоточие прятало период и блоки (обход стенда 22.12) */
 .filtersBar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  min-width: 0;
+  gap: 8px 12px;
 }
 
 .filtersSummary {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+
+/* [R-90.7] телефон: два месяца календаря периода — столбиком; рядом они шире экрана, и левый уходил за край (обход стенда 22.12) */
+@media (max-width: 575.98px) {
+  .rangePopup :global(.ant-picker-panels) {
+    flex-direction: column;
+  }
 }
 
 /* [R-90.2] панель фильтров: филиал, период, блоки — столбиком */
