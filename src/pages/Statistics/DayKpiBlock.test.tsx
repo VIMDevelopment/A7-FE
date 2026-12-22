@@ -85,6 +85,36 @@ describe("DayKpiBlock", () => {
     expect(await screen.findByText(/ещё считается: 120 из 130 фото/)).toBeTruthy();
   });
 
+  it("[R-85.8] экран без мыши (телефон) — пометка открывается нажатием: наведение её не открывает", async () => {
+    const counting = { ...day, shot: 25, shotProgress: { done: 120, total: 130 }, kef: 62.5, fkon: 5.2 };
+    useGetDayKpi.mockReturnValue({ data: { data: { days: [counting] } }, isLoading: false, isError: false });
+    const withMouse = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...withMouse(query), matches: query === "(hover: none)" })) as typeof window.matchMedia;
+    try {
+      render(<DayKpiBlock projectId={"b".repeat(24)} from="2026-12-19" to="2026-12-19" />);
+      const shot = within(screen.getByText("19.12.2026").closest("tr")!).getByText("25");
+
+      fireEvent.mouseEnter(shot);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(screen.queryByText(/ещё считается/)).toBeNull();
+
+      fireEvent.click(shot);
+      expect(await screen.findByText(/ещё считается: 120 из 130 фото/)).toBeTruthy();
+    } finally {
+      window.matchMedia = withMouse;
+    }
+  });
+
+  it("[R-85.8] с клавиатуры — пометка открывается фокусом на сером числе", async () => {
+    const counting = { ...day, shot: 25, shotProgress: { done: 120, total: 130 }, kef: 62.5, fkon: 5.2 };
+    useGetDayKpi.mockReturnValue({ data: { data: { days: [counting] } }, isLoading: false, isError: false });
+
+    render(<DayKpiBlock projectId={"b".repeat(24)} from="2026-12-19" to="2026-12-19" />);
+    fireEvent.focus(within(screen.getByText("19.12.2026").closest("tr")!).getByText("25"));
+
+    expect(await screen.findByText(/ещё считается: 120 из 130 фото/)).toBeTruthy();
+  });
+
   it("[R-89.8] «Итого» столбца, куда вошёл день, который досчитывается, — серое, при наведении «ещё считается»", async () => {
     const counting = { ...day, date: "2026-12-18", shot: 25, shotProgress: { done: 120, total: 130 }, kef: 62.5, fkon: 5.2 };
     useGetDayKpi.mockReturnValue({ data: { data: { days: [day, counting] } }, isLoading: false, isError: false });

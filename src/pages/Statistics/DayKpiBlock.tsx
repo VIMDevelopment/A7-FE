@@ -25,6 +25,13 @@ type Props = {
   to: string;
 };
 
+/**
+ * [R-85.8] Пометка серого числа: мышью — при наведении, с клавиатуры — при фокусе; на экране без мыши (телефон) — по нажатию.
+ * Наведение и нажатие вместе на телефоне не годятся: после нажатия браузер «уводит мышь», и пометка тут же закрывается.
+ */
+const hintTrigger = (): Array<"hover" | "focus" | "click"> =>
+  typeof window.matchMedia === "function" && window.matchMedia("(hover: none)").matches ? ["click"] : ["hover", "focus"];
+
 const columns: ColumnsType<DayKpiRow> = [
   {
     key: "date",
@@ -50,9 +57,9 @@ const columns: ColumnsType<DayKpiRow> = [
       const cell = value === NO_DATA ? <span className={css.kpiMuted}>{value}</span> : value;
       const hint = row.pending[column.key as PendingKey];
       if (!hint) return cell;
-      // [R-85.8], [R-89.8] день досчитывается: число серое, что это значит — при наведении (на телефоне — по нажатию)
+      // [R-85.8], [R-89.8] день досчитывается: число серое, что это значит — в пометке
       return (
-        <Tooltip title={hint} trigger={["hover", "click"]}>
+        <Tooltip title={hint} trigger={hintTrigger()}>
           <span className={value === NO_DATA ? css.kpiMuted : css.kpiPending} tabIndex={0}>
             {value}
           </span>
