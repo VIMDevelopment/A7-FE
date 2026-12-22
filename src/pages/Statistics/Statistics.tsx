@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { DatePicker, Skeleton } from "antd";
+import { Checkbox, DatePicker, Skeleton } from "antd";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import "dayjs/locale/ru";
@@ -13,6 +13,13 @@ import Select from "../../components/Select/Select";
 import { formatUTCDate } from "../../lib/formatters/date";
 import { CostTotalReport, describeCostTotal } from "./costTotal";
 import DayKpiBlock from "./DayKpiBlock";
+import {
+  NOTHING_SELECTED,
+  STATISTICS_BLOCKS,
+  needsUsage,
+  useStatisticsBlocks,
+  type StatisticsBlock,
+} from "./statisticsBlocks";
 
 const { RangePicker } = DatePicker;
 
@@ -54,6 +61,9 @@ const StatisticsPage = () => {
 
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [dateRange, setDateRange] = useState<[Dayjs, Dayjs]>(getDefaultDateRange);
+  // [R-88] какие блоки показывать — выбор этого пользователя в этом браузере
+  const [blocks, setBlocks] = useStatisticsBlocks(user?.id);
+  const show = (block: StatisticsBlock) => blocks.includes(block);
 
   useEffect(() => {
     if (!selectedProjectId && availableProjects.length > 0) {
@@ -74,7 +84,8 @@ const StatisticsPage = () => {
     usageParams,
     {
       axios: defaultApiAxiosParams,
-      query: { enabled: !!usageParams },
+      // [R-88.4] затраты и обработка скрыты — их общий ответ не нужен
+      query: { enabled: !!usageParams && needsUsage(blocks) },
     }
   );
 
@@ -128,52 +139,72 @@ const StatisticsPage = () => {
                 disabledDate={disableFutureDate}
               />
             </div>
-          </div>
-
-          <div className={css.card}>
-            <div className={css.cardLabel}>Затраты на ИИ</div>
-            {isLoading ? (
-              <Skeleton.Input
-                active
-                size="large"
-                style={{ width: 220, height: 40 }}
+            <div className={css.blocksWrapper}>
+              <div className={css.dateRangeLabel}>Показать</div>
+              <Checkbox.Group
+                className={css.blocksGroup}
+                options={STATISTICS_BLOCKS.map((block) => ({
+                  label: block.label,
+                  value: block.key,
+                }))}
+                value={blocks}
+                onChange={(values) => setBlocks(values as StatisticsBlock[])}
               />
-            ) : (
-              <div className={css.cardValue}>{costTotal.value}</div>
-            )}
-            {costTotal.warning && (
-              <div className={css.cardHint}>{costTotal.warning}</div>
-            )}
-            {costTotal.rateNote && (
-              <div className={css.cardHint}>{costTotal.rateNote}</div>
-            )}
-            <div className={css.cardHint}>
-              Сумма всех запусков ИИ-обработки за выбранный период. Стоимость
-              запуска фиксируется в долларах в момент обработки и пересчитывается
-              в рубли по курсу продажи USD Т&#8209;Банка (обновляется раз в
-              сутки). Итог округляется вверх до целого рубля.
             </div>
           </div>
 
-          <div className={css.metricsGrid}>
-            {[
-              { label: "Запусков обработки", value: report?.runCount ?? 0 },
-              { label: "Фотографий", value: report?.photoCount ?? 0 },
-            ].map((item) => (
-              <div key={item.label} className={css.metricCard}>
-                <div className={css.cardLabel}>{item.label}</div>
-                {isLoading ? (
-                  <Skeleton.Input active size="small" style={{ width: 80 }} />
-                ) : (
-                  <div className={css.metricValue}>
-                    {intFormatter.format(item.value)}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+          {blocks.length === 0 && (
+            <div className={css.emptyState}>{NOTHING_SELECTED}</div>
+          )}
 
-          {selectedProjectId && (
+          {show("cost") && (
+            <div className={css.card}>
+              <div className={css.cardLabel}>Затраты на ИИ</div>
+              {isLoading ? (
+                <Skeleton.Input
+                  active
+                  size="large"
+                  style={{ width: 220, height: 40 }}
+                />
+              ) : (
+                <div className={css.cardValue}>{costTotal.value}</div>
+              )}
+              {costTotal.warning && (
+                <div className={css.cardHint}>{costTotal.warning}</div>
+              )}
+              {costTotal.rateNote && (
+                <div className={css.cardHint}>{costTotal.rateNote}</div>
+              )}
+              <div className={css.cardHint}>
+                Сумма всех запусков ИИ-обработки за выбранный период. Стоимость
+                запуска фиксируется в долларах в момент обработки и пересчитывается
+                в рубли по курсу продажи USD Т&#8209;Банка (обновляется раз в
+                сутки). Итог округляется вверх до целого рубля.
+              </div>
+            </div>
+          )}
+
+          {show("processing") && (
+            <div className={css.metricsGrid}>
+              {[
+                { label: "Запусков обработки", value: report?.runCount ?? 0 },
+                { label: "Фотографий", value: report?.photoCount ?? 0 },
+              ].map((item) => (
+                <div key={item.label} className={css.metricCard}>
+                  <div className={css.cardLabel}>{item.label}</div>
+                  {isLoading ? (
+                    <Skeleton.Input active size="small" style={{ width: 80 }} />
+                  ) : (
+                    <div className={css.metricValue}>
+                      {intFormatter.format(item.value)}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {show("kpi") && selectedProjectId && (
             <DayKpiBlock
               projectId={selectedProjectId}
               from={dateRange[0].format("YYYY-MM-DD")}

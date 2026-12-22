@@ -40,6 +40,21 @@
   flex: 1 1 280px;
 }
 
+/* [R-88] отметки блоков страницы — рядом с филиалом и периодом */
+.blocksWrapper {
+  display: flex;
+  flex-direction: column;
+  row-gap: 6px;
+  min-height: 44px;
+  justify-content: flex-end;
+}
+.blocksGroup {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 8px;
+  min-height: 44px;
+  align-items: center;
+}
 .dateRangeLabel {
   font-size: 14px;
   font-weight: 500;
