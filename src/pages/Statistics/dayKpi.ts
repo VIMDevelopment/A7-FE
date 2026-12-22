@@ -123,19 +123,20 @@ const emptyRow = (isoDay: string): DayKpiRow => ({
   pending: {},
 });
 
-/** Дни периода, свежие сверху: итог точки или `undefined`, если его нет. */
+/** Дни периода от старых к новым (не больше года до конца периода): итог точки или `undefined`, если его нет. */
 function periodDays(from: string, to: string, days: DayKpiDay[] | undefined): { isoDay: string; day?: DayKpiDay }[] {
   const total = Math.min(dayCount(from, to), MAX_KPI_DAYS);
   const end = utcMs(to);
   if (!total || end === null) return [];
   const byDate = new Map((days ?? []).map((day) => [day.date, day]));
+  const start = end - (total - 1) * DAY_MS;
   return Array.from({ length: total }, (_, i) => {
-    const isoDay = isoOf(end - i * DAY_MS);
+    const isoDay = isoOf(start + i * DAY_MS);
     return { isoDay, day: byDate.get(isoDay) };
   });
 }
 
-/** Строка на каждый день периода, свежие сверху; дни без итога — «нет данных». */
+/** Строка на каждый день периода, от старых к новым (R-87.9, Макс 22.12); дни без итога — «нет данных». */
 export function dayKpiRows(from: string, to: string, days: DayKpiDay[] | undefined): DayKpiRow[] {
   return periodDays(from, to, days).map(({ isoDay, day }) =>
     day

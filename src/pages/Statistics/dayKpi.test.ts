@@ -71,9 +71,9 @@ describe("dayKpiRows", () => {
   it("[R-87.6] день без итога (старая точка не шлёт, точка была без связи) — «нет данных» во всех пяти", () => {
     const rows = dayKpiRows("2026-12-18", "2026-12-19", [day()]);
 
-    expect(rows.map((r) => r.date)).toEqual(["19.12.2026", "18.12.2026"]);
-    expect([rows[1].kids, rows[1].shot, rows[1].photos, rows[1].kef, rows[1].fkon]).toEqual([NO_DATA, NO_DATA, NO_DATA, NO_DATA, NO_DATA]);
-    expect(rows[1].updatedAt).toBe("");
+    expect(rows.map((r) => r.date)).toEqual(["18.12.2026", "19.12.2026"]);
+    expect([rows[0].kids, rows[0].shot, rows[0].photos, rows[0].kef, rows[0].fkon]).toEqual([NO_DATA, NO_DATA, NO_DATA, NO_DATA, NO_DATA]);
+    expect(rows[0].updatedAt).toBe("");
   });
 
   it("[R-87.2] у дня с итогом видно, на какое время точки он посчитан (по Москве)", () => {
@@ -82,10 +82,17 @@ describe("dayKpiRows", () => {
     expect(row.updatedAt).toBe("на 19:05");
   });
 
-  it("[R-87.6] итогов нет совсем — строка на каждый день периода, свежие сверху", () => {
+  it("[R-87.6] [R-87.9] итогов нет совсем — строка на каждый день периода, от старых к новым", () => {
     const rows = dayKpiRows("2026-12-01", "2026-12-03", undefined);
 
-    expect(rows.map((r) => r.date)).toEqual(["03.12.2026", "02.12.2026", "01.12.2026"]);
+    expect(rows.map((r) => r.date)).toEqual(["01.12.2026", "02.12.2026", "03.12.2026"]);
+  });
+
+  it("[R-87.9] период длиннее года — последние 366 дней до конца периода, от старых к новым", () => {
+    const rows = dayKpiRows("2025-01-01", "2026-12-19", undefined);
+
+    expect(rows).toHaveLength(366);
+    expect([rows[0].date, rows[365].date]).toEqual(["19.12.2025", "19.12.2026"]);
   });
 });
 
