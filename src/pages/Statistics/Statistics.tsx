@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Checkbox, DatePicker, Skeleton } from "antd";
+import React, { useMemo, useState } from "react";
+import { Button, Checkbox, DatePicker, Drawer, Grid, Skeleton } from "antd";
+import { FilterOutlined } from "@ant-design/icons";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import "dayjs/locale/ru";
@@ -16,10 +17,11 @@ import DayKpiBlock from "./DayKpiBlock";
 import {
   NOTHING_SELECTED,
   STATISTICS_BLOCKS,
+  describeFilters,
   needsUsage,
-  useStatisticsBlocks,
+  useStatisticsFilters,
   type StatisticsBlock,
-} from "./statisticsBlocks";
+} from "./statisticsFilters";
 
 const { RangePicker } = DatePicker;
 
@@ -32,10 +34,9 @@ type ProcessingUsageReport = CostTotalReport & {
 
 const intFormatter = new Intl.NumberFormat("ru-RU");
 
-const getDefaultDateRange = (): [Dayjs, Dayjs] => {
-  const today = dayjs().startOf("day");
-  return [today, today];
-};
+const ISO = "YYYY-MM-DD";
+/** [R-90.7] панель фильтров на широком экране — сбоку этой ширины, на телефоне — на всю ширину */
+const FILTERS_PANEL_WIDTH = 380;
 
 const StatisticsPage = () => {
   const { data: projectsData } = useGetProjects({
@@ -59,26 +60,34 @@ const StatisticsPage = () => {
     );
   }, [projectsData, hasAllowToAllProjects, user?.workplace]);
 
-  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
-  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs]>(getDefaultDateRange);
-  // [R-88] какие блоки показывать — выбор этого пользователя в этом браузере
-  const [blocks, setBlocks] = useStatisticsBlocks(user?.id);
+  // [R-90] филиал, период и блоки (R-88) — выбор этого пользователя в этом браузере
+  const [filters, setFilters] = useStatisticsFilters(user?.id);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const screens = Grid.useBreakpoint();
+  const { blocks, period } = filters;
   const show = (block: StatisticsBlock) => blocks.includes(block);
 
-  useEffect(() => {
-    if (!selectedProjectId && availableProjects.length > 0) {
-      setSelectedProjectId(availableProjects[0].id ?? "");
-    }
-  }, [availableProjects, selectedProjectId]);
+  // [R-90.5] [R-90.6] запомненный филиал — только из доступных; не выбирали или он недоступен — первый доступный
+  const selectedProject = useMemo(
+    () => availableProjects.find((item) => item.id && item.id === filters.projectId) ?? availableProjects[0],
+    [availableProjects, filters.projectId]
+  );
+  const selectedProjectId = selectedProject?.id ?? "";
+
+  // [R-90.5] период не выбирали — каждый день «сегодня»; выбранный — теми же датами
+  const today = dayjs().startOf("day");
+  const dateRange: [Dayjs, Dayjs] = period ? [dayjs(period.from), dayjs(period.to)] : [today, today];
+  const fromDay = formatUTCDate(dateRange[0]);
+  const toDay = formatUTCDate(dateRange[1]);
 
   const usageParams = useMemo(() => {
     if (!selectedProjectId) return undefined;
     return {
       projectId: selectedProjectId,
-      from: `${formatUTCDate(dateRange[0])}T00:00:00.000Z`,
-      to: `${formatUTCDate(dateRange[1])}T23:59:59.999Z`,
+      from: `${fromDay}T00:00:00.000Z`,
+      to: `${toDay}T23:59:59.999Z`,
     };
-  }, [selectedProjectId, dateRange]);
+  }, [selectedProjectId, fromDay, toDay]);
 
   const { data: usageResponse, isLoading } = useGetPhotosProcessingusage(
     usageParams,
@@ -114,44 +123,63 @@ const StatisticsPage = () => {
         <div className={css.emptyState}>Нет доступных филиалов</div>
       ) : (
         <div className={css.content}>
-          <div className={css.filters}>
-            <div className={css.selectWrapper}>
-              <Select
-                label="Филиал"
-                placeholder="Выберите филиал"
-                value={selectedProjectId || undefined}
-                onChange={(val) => setSelectedProjectId(val ?? "")}
-                options={projectOptions}
-              />
-            </div>
-            <div className={css.dateRangeWrapper}>
-              <div className={css.dateRangeLabel}>Период</div>
-              <RangePicker
-                className={css.rangePicker}
-                value={dateRange}
-                onChange={(values) => {
-                  if (values?.[0] && values[1]) {
-                    setDateRange([values[0], values[1]]);
-                  }
-                }}
-                format="DD.MM.YYYY"
-                allowClear={false}
-                disabledDate={disableFutureDate}
-              />
-            </div>
-            <div className={css.blocksWrapper}>
-              <div className={css.dateRangeLabel}>Показать</div>
-              <Checkbox.Group
-                className={css.blocksGroup}
-                options={STATISTICS_BLOCKS.map((block) => ({
-                  label: block.label,
-                  value: block.key,
-                }))}
-                value={blocks}
-                onChange={(values) => setBlocks(values as StatisticsBlock[])}
-              />
-            </div>
+          {/* [R-90.1] [R-90.3] выбор — в кнопке, рядом одной строкой то, что выбрано */}
+          <div className={css.filtersBar}>
+            <Button icon={<FilterOutlined />} onClick={() => setFiltersOpen(true)}>
+              Фильтры
+            </Button>
+            <span className={css.filtersSummary}>
+              {describeFilters(selectedProject?.name, period, blocks, today.format(ISO))}
+            </span>
           </div>
+
+          {/* [R-90.2] выбор действует сразу, «Применить» нет; закрывается крестиком или нажатием мимо панели */}
+          <Drawer
+            title="Фильтры"
+            open={filtersOpen}
+            onClose={() => setFiltersOpen(false)}
+            placement="right"
+            width={screens.sm ? FILTERS_PANEL_WIDTH : "100%"}
+          >
+            <div className={css.filtersPanel}>
+              <div className={css.selectWrapper}>
+                <Select
+                  label="Филиал"
+                  placeholder="Выберите филиал"
+                  value={selectedProjectId || undefined}
+                  onChange={(val) => setFilters({ projectId: val ?? null })}
+                  options={projectOptions}
+                />
+              </div>
+              <div className={css.dateRangeWrapper}>
+                <div className={css.dateRangeLabel}>Период</div>
+                <RangePicker
+                  className={css.rangePicker}
+                  value={dateRange}
+                  onChange={(values) => {
+                    if (values?.[0] && values[1]) {
+                      setFilters({ period: { from: values[0].format(ISO), to: values[1].format(ISO) } });
+                    }
+                  }}
+                  format="DD.MM.YYYY"
+                  allowClear={false}
+                  disabledDate={disableFutureDate}
+                />
+              </div>
+              <div className={css.blocksWrapper}>
+                <div className={css.dateRangeLabel}>Показать</div>
+                <Checkbox.Group
+                  className={css.blocksGroup}
+                  options={STATISTICS_BLOCKS.map((block) => ({
+                    label: block.label,
+                    value: block.key,
+                  }))}
+                  value={blocks}
+                  onChange={(values) => setFilters({ blocks: values as StatisticsBlock[] })}
+                />
+              </div>
+            </div>
+          </Drawer>
 
           {blocks.length === 0 && (
             <div className={css.emptyState}>{NOTHING_SELECTED}</div>
@@ -207,8 +235,8 @@ const StatisticsPage = () => {
           {show("kpi") && selectedProjectId && (
             <DayKpiBlock
               projectId={selectedProjectId}
-              from={dateRange[0].format("YYYY-MM-DD")}
-              to={dateRange[1].format("YYYY-MM-DD")}
+              from={fromDay}
+              to={toDay}
             />
           )}
         </div>

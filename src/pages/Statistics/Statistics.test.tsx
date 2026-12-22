@@ -1,8 +1,9 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import dayjs from "dayjs";
 import { vi } from "vitest";
 import StatisticsPage from "./Statistics";
-import { blocksStorageKey } from "./statisticsBlocks";
+import { filtersStorageKey } from "./statisticsFilters";
 
 const useGetPhotosProcessingusage = vi.fn();
 const useGetDayKpi = vi.fn();
@@ -23,6 +24,15 @@ const PROCESSING = "Запусков обработки";
 const KPI_HINT = /Итог дня считает и присылает программа точки/;
 
 const box = (name: string) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
+const openFilters = () => fireEvent.click(screen.getByRole("button", { name: /Фильтры/ }));
+const summary = (container: HTMLElement) => container.querySelector('[class*="filtersSummary"]')?.textContent;
+const lastKpi = () => useGetDayKpi.mock.calls[useGetDayKpi.mock.calls.length - 1][0];
+const remember = (filters: unknown) => window.localStorage.setItem(filtersStorageKey("u1"), JSON.stringify(filters));
+const today = () => dayjs().format("YYYY-MM-DD");
+async function pickBranch(name: string) {
+  fireEvent.mouseDown(screen.getByRole("combobox"));
+  fireEvent.click(await screen.findByTitle(name));
+}
 const usageEnabled = () => {
   const calls = useGetPhotosProcessingusage.mock.calls;
   return (calls[calls.length - 1][1] as { query: { enabled: boolean } }).query.enabled;
@@ -44,9 +54,134 @@ beforeEach(() => {
   useGetDayKpi.mockReturnValue({ data: { data: { days: [] } }, isLoading: false, isError: false });
 });
 
-describe("StatisticsPage — выбор блоков", () => {
-  it("[R-88.1] рядом с филиалом и периодом три отметки; страница открыта впервые — отмечены все три, видны все три блока", () => {
+describe("StatisticsPage — фильтры в кнопке (R-90)", () => {
+  it("[R-90.1] под заголовком — кнопка «Фильтры» и строка выбранного; выбора филиала, периода и блоков на странице нет", () => {
+    const { container } = render(<StatisticsPage />);
+
+    expect(screen.getByRole("button", { name: /Фильтры/ })).toBeTruthy();
+    expect(summary(container)).toBe("Тест-точка · сегодня · все блоки");
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(container.querySelector(".ant-picker-range")).toBeNull();
+  });
+
+  it("[R-90.2] «Фильтры» — панель «Филиал», «Период», «Показать»; выбор действует сразу, «Применить» нет; закрывается кнопкой", async () => {
+    const { container } = render(<StatisticsPage />);
+    openFilters();
+    const panel = within(screen.getByRole("dialog"));
+
+    expect(["Филиал", "Период", "Показать"].map((label) => panel.getAllByText(label).length > 0)).toEqual([true, true, true]);
+    expect(panel.queryByRole("button", { name: /Применить/ })).toBeNull();
+
+    await pickBranch("Вторая точка");
+    expect(lastKpi()).toMatchObject({ projectId: "p2" });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    fireEvent.click(panel.getByRole("button", { name: /close|закрыть/i }));
+    expect(summary(container)).toBe("Вторая точка · сегодня · все блоки");
+  });
+
+  it("[R-90.2] нажатие мимо панели закрывает её", () => {
     render(<StatisticsPage />);
+    openFilters();
+    expect(document.querySelector(".ant-drawer-open")).not.toBeNull();
+
+    fireEvent.click(document.querySelector(".ant-drawer-mask") as HTMLElement);
+
+    expect(document.querySelector(".ant-drawer-open")).toBeNull();
+  });
+
+  it("[R-90.3] строка выбранного — вслед за выбором: сняли блок — перечень остальных", () => {
+    const { container } = render(<StatisticsPage />);
+    openFilters();
+
+    fireEvent.click(box("Обработка ИИ"));
+
+    expect(summary(container)).toBe("Тест-точка · сегодня · Затраты на ИИ, Параметры KPI");
+  });
+
+  it("[R-90.4] страницу открыли заново в том же браузере — тот же филиал, период и блоки, и запросы — за них", () => {
+    remember({ projectId: "p2", period: { from: "2026-11-26", to: "2026-12-02" }, blocks: ["kpi"] });
+
+    const { container } = render(<StatisticsPage />);
+
+    expect(summary(container)).toBe("Вторая точка · 26.11–02.12 · Параметры KPI");
+    expect(lastKpi()).toEqual({ projectId: "p2", from: "2026-11-26", to: "2026-12-02" });
+    expect(usageEnabled()).toBe(false);
+  });
+
+  it("[R-90.4] выбранное в панели помнится после закрытия страницы", async () => {
+    const first = render(<StatisticsPage />);
+    openFilters();
+    await pickBranch("Вторая точка");
+    fireEvent.click(box("Обработка ИИ"));
+    first.unmount();
+
+    const { container } = render(<StatisticsPage />);
+
+    expect(summary(container)).toBe("Вторая точка · сегодня · Затраты на ИИ, Параметры KPI");
+    expect(window.localStorage.getItem(filtersStorageKey("u1"))).not.toBeNull();
+  });
+
+  it("[R-90.4] период, выбранный в панели, помнится датами", () => {
+    const { container } = render(<StatisticsPage />);
+    openFilters();
+    const [start, end] = Array.from(screen.getByRole("dialog").querySelectorAll(".ant-picker-range input")) as HTMLInputElement[];
+
+    fireEvent.mouseDown(start);
+    fireEvent.focus(start);
+    fireEvent.change(start, { target: { value: "26.11.2026" } });
+    fireEvent.keyDown(start, { key: "Enter", code: "Enter", keyCode: 13 });
+    fireEvent.change(end, { target: { value: "02.12.2026" } });
+    fireEvent.keyDown(end, { key: "Enter", code: "Enter", keyCode: 13 });
+
+    expect(lastKpi()).toMatchObject({ from: "2026-11-26", to: "2026-12-02" });
+    expect(summary(container)).toBe("Тест-точка · 26.11–02.12 · все блоки");
+    expect(JSON.parse(window.localStorage.getItem(filtersStorageKey("u1")) ?? "null").period).toEqual({ from: "2026-11-26", to: "2026-12-02" });
+  });
+
+  it("[R-90.5] первое открытие в этом браузере — первый доступный филиал, период «сегодня», все блоки", () => {
+    render(<StatisticsPage />);
+
+    expect(lastKpi()).toEqual({ projectId: "p1", from: today(), to: today() });
+    expect(usageEnabled()).toBe(true);
+  });
+
+  it("[R-90.6] запомненный филиал больше не доступен — первый доступный, без ошибки; чужой не запрашивается", () => {
+    remember({ projectId: "p9", period: null, blocks: ["cost", "processing", "kpi"] });
+
+    const { container } = render(<StatisticsPage />);
+
+    expect(summary(container)).toBe("Тест-точка · сегодня · все блоки");
+    expect(lastKpi()).toMatchObject({ projectId: "p1" });
+    const asked = [...useGetDayKpi.mock.calls, ...useGetPhotosProcessingusage.mock.calls].map((call) => JSON.stringify(call[0] ?? null));
+    expect(asked.some((params) => params.includes("p9"))).toBe(false);
+  });
+
+  it("[R-90.7] узкий экран — та же кнопка, панель на ширину экрана; широкий — панель сбоку", () => {
+    const narrow = render(<StatisticsPage />);
+    openFilters();
+    const width = () => (document.querySelector(".ant-drawer-content-wrapper") as HTMLElement).style.width;
+    expect(width()).toBe("100%");
+    narrow.unmount();
+    document.body.innerHTML = "";
+
+    const narrowMatch = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...narrowMatch(query), matches: /min-width/.test(query) })) as typeof window.matchMedia;
+    try {
+      render(<StatisticsPage />);
+      openFilters();
+      expect(width()).toBe("380px");
+    } finally {
+      window.matchMedia = narrowMatch;
+    }
+  });
+});
+
+describe("StatisticsPage — выбор блоков в панели (R-88)", () => {
+  it("[R-88.1] в панели после филиала и периода — три отметки; страница открыта впервые — отмечены все три, видны все три блока", () => {
+    render(<StatisticsPage />);
+    openFilters();
 
     expect([box("Затраты на ИИ").checked, box("Обработка ИИ").checked, box("Параметры KPI").checked]).toEqual([true, true, true]);
     expect(screen.getByText(COST_HINT)).toBeTruthy();
@@ -56,9 +191,9 @@ describe("StatisticsPage — выбор блоков", () => {
 
   it("[R-88.2] сняли отметку — блок исчез, остальные на месте; поставили снова — вернулся за тот же филиал и период", async () => {
     render(<StatisticsPage />);
-    fireEvent.mouseDown(screen.getByRole("combobox"));
-    fireEvent.click(await screen.findByTitle("Вторая точка"));
-    const before = useGetDayKpi.mock.calls[useGetDayKpi.mock.calls.length - 1][0];
+    openFilters();
+    await pickBranch("Вторая точка");
+    const before = lastKpi();
     expect(before).toMatchObject({ projectId: "p2" });
 
     fireEvent.click(box("Затраты на ИИ"));
@@ -73,32 +208,21 @@ describe("StatisticsPage — выбор блоков", () => {
 
     expect(screen.getByText(COST_HINT)).toBeTruthy();
     expect(screen.getByText(KPI_HINT)).toBeTruthy();
-    expect(useGetDayKpi.mock.calls[useGetDayKpi.mock.calls.length - 1][0]).toEqual(before);
-  });
-
-  it("[R-88.3] страницу открыли заново в том же браузере — те же блоки", () => {
-    const first = render(<StatisticsPage />);
-    fireEvent.click(box("Обработка ИИ"));
-    first.unmount();
-
-    render(<StatisticsPage />);
-
-    expect(box("Обработка ИИ").checked).toBe(false);
-    expect(screen.queryByText(PROCESSING)).toBeNull();
-    expect(screen.getByText(COST_HINT)).toBeTruthy();
-    expect(window.localStorage.getItem(blocksStorageKey("u1"))).not.toBeNull();
+    expect(lastKpi()).toEqual(before);
   });
 
   it("[R-88.3] в хранилище мусор — показаны все три", () => {
-    window.localStorage.setItem(blocksStorageKey("u1"), "{мусор");
+    window.localStorage.setItem(filtersStorageKey("u1"), "{мусор");
 
     render(<StatisticsPage />);
+    openFilters();
 
     expect([box("Затраты на ИИ").checked, box("Обработка ИИ").checked, box("Параметры KPI").checked]).toEqual([true, true, true]);
   });
 
   it("[R-88.4] скрыты затраты и обработка — их общий ответ у сервера не запрашивается; виден хотя бы один — запрашивается", () => {
     render(<StatisticsPage />);
+    openFilters();
     expect(usageEnabled()).toBe(true);
 
     fireEvent.click(box("Затраты на ИИ"));
@@ -110,6 +234,7 @@ describe("StatisticsPage — выбор блоков", () => {
 
   it("[R-88.4] «Параметры KPI» скрыт — итоги дней не запрашиваются", () => {
     render(<StatisticsPage />);
+    openFilters();
     fireEvent.click(box("Параметры KPI"));
     useGetDayKpi.mockClear();
 
@@ -120,6 +245,7 @@ describe("StatisticsPage — выбор блоков", () => {
 
   it("[R-88.5] сняты все три — вместо пустой страницы подсказка «Выберите, что показать»", () => {
     render(<StatisticsPage />);
+    openFilters();
     expect(screen.queryByText("Выберите, что показать")).toBeNull();
 
     fireEvent.click(box("Затраты на ИИ"));
