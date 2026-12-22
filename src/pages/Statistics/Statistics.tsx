@@ -156,6 +156,8 @@ const StatisticsPage = () => {
                 <RangePicker
                   className={css.rangePicker}
                   classNames={{ popup: { root: css.rangePopup } }}
+                  // [R-90.7] на телефоне календарь — внутри панели: месяцы столбиком выше экрана, панель прокручивается до них
+                  getPopupContainer={screens.sm ? undefined : (trigger) => trigger.parentElement ?? document.body}
                   value={dateRange}
                   onChange={(values) => {
                     if (values?.[0] && values[1]) {

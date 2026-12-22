@@ -191,6 +191,34 @@ describe("StatisticsPage — панель на телефоне (R-90.7, обх�
     await waitFor(() => expect(document.querySelector(".ant-picker-dropdown")).not.toBeNull());
     expect((document.querySelector(".ant-picker-dropdown") as HTMLElement).className).toMatch(/rangePopup/);
   });
+
+  it("[R-90.7] узкий экран — календарь открывается внутри панели (панель прокручивается до нижних дней); широкий — поверх страницы", async () => {
+    const openCalendar = async () => {
+      openFilters();
+      const start = screen.getByRole("dialog").querySelector(".ant-picker-range input") as HTMLInputElement;
+      fireEvent.mouseDown(start);
+      fireEvent.focus(start);
+      fireEvent.click(start);
+      await waitFor(() => expect(document.querySelector(".ant-picker-dropdown")).not.toBeNull());
+      return document.querySelector(".ant-picker-dropdown") as HTMLElement;
+    };
+
+    const narrow = render(<StatisticsPage />);
+    const inPanel = await openCalendar();
+    expect(screen.getByRole("dialog").contains(inPanel)).toBe(true);
+    narrow.unmount();
+    document.body.innerHTML = "";
+
+    const narrowMatch = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...narrowMatch(query), matches: /min-width/.test(query) })) as typeof window.matchMedia;
+    try {
+      render(<StatisticsPage />);
+      const overPage = await openCalendar();
+      expect(screen.getByRole("dialog").contains(overPage)).toBe(false);
+    } finally {
+      window.matchMedia = narrowMatch;
+    }
+  });
 });
 
 describe("StatisticsPage — выбор блоков в панели (R-88)", () => {
