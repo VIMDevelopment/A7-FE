@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import dayjs from "dayjs";
 import { vi } from "vitest";
 import StatisticsPage from "./Statistics";
@@ -175,6 +175,21 @@ describe("StatisticsPage — фильтры в кнопке (R-90)", () => {
     } finally {
       window.matchMedia = narrowMatch;
     }
+  });
+});
+
+describe("StatisticsPage — панель на телефоне (R-90.7, обход стенда 22.12)", () => {
+  it("[R-90.7] календарь периода — с классом, по которому на узком экране месяцы встают столбиком и не уходят за край", async () => {
+    render(<StatisticsPage />);
+    openFilters();
+    const start = screen.getByRole("dialog").querySelector(".ant-picker-range input") as HTMLInputElement;
+
+    fireEvent.mouseDown(start);
+    fireEvent.focus(start);
+    fireEvent.click(start);
+
+    await waitFor(() => expect(document.querySelector(".ant-picker-dropdown")).not.toBeNull());
+    expect((document.querySelector(".ant-picker-dropdown") as HTMLElement).className).toMatch(/rangePopup/);
   });
 });
 

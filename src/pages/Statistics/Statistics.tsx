@@ -155,6 +155,7 @@ const StatisticsPage = () => {
                 <div className={css.dateRangeLabel}>Период</div>
                 <RangePicker
                   className={css.rangePicker}
+                  classNames={{ popup: { root: css.rangePopup } }}
                   value={dateRange}
                   onChange={(values) => {
                     if (values?.[0] && values[1]) {
