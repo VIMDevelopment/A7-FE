@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Skeleton, Table } from "antd";
+import { Skeleton, Table, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import css from "./index.module.css";
 import { useGetDayKpi } from "../../api/dayKpiApi";
@@ -11,6 +11,7 @@ import {
   TOTAL_HINT,
   TOTAL_KEY,
   dayCount,
+  type PendingKey,
   dayKpiRows,
   dayKpiTotal,
   type DayKpiRow,
@@ -45,7 +46,19 @@ const columns: ColumnsType<DayKpiRow> = [
         {column.hint && <div className={css.kpiMuted}>{column.hint}</div>}
       </div>
     ),
-    render: (value: string) => (value === NO_DATA ? <span className={css.kpiMuted}>{value}</span> : value),
+    render: (value: string, row: DayKpiRow) => {
+      const cell = value === NO_DATA ? <span className={css.kpiMuted}>{value}</span> : value;
+      const hint = row.pending[column.key as PendingKey];
+      if (!hint) return cell;
+      // [R-85.8], [R-89.8] день досчитывается: число серое, что это значит — при наведении (на телефоне — по нажатию)
+      return (
+        <Tooltip title={hint} trigger={["hover", "click"]}>
+          <span className={value === NO_DATA ? css.kpiMuted : css.kpiPending} tabIndex={0}>
+            {value}
+          </span>
+        </Tooltip>
+      );
+    },
   })),
 ];
 
@@ -86,7 +99,7 @@ const DayKpiBlock = ({ projectId, from, to }: Props) => {
       <div className={css.cardHint}>
         Итог дня считает и присылает программа точки — те же числа, что в её окне. «{NO_DATA}» — точка ещё не прислала
         итог за этот день (старая версия программы, не было связи) или показатель не посчитан; «{DASH}» — делить не на
-        что (0 детей или 0 отснятых).
+        что (0 детей или 0 отснятых). Серое число — точка ещё досчитывает лица дня: люди по уже посчитанным фото.
       </div>
     </div>
   );

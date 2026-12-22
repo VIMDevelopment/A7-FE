@@ -1,6 +1,8 @@
 /**
  * [R-87] Блок «Параметры KPI» статистики филиала. Итог дня присылает программа точки — пять готовых чисел из её окна
  * с теми же «нет данных» и «—»; веб их только показывает, формулы не повторяет. День без итога — «нет данных» (R-87.6).
+ * [R-85.8] Пока точка досчитывает лица дня, «Отснято д.» — люди по уже посчитанным фото, КЭФ и ФКон — по ним же: все три
+ * серые, при наведении — «ещё считается: N из M фото» (Макс 22.12).
  */
 export const NO_DATA = "нет данных";
 export const DASH = "—";
@@ -27,6 +29,9 @@ export type DayKpiDay = {
   receivedAt: string;
 };
 
+/** Столбцы, которые зависят от «Отснято д.» и бывают серыми, пока день досчитывается (R-85.8). */
+export type PendingKey = "shot" | "kef" | "fkon";
+
 export type DayKpiRow = {
   key: string;
   date: string;
@@ -38,6 +43,8 @@ export type DayKpiRow = {
   photos: string;
   kef: string;
   fkon: string;
+  /** серые ячейки строки и что сказать при наведении (R-85.8, R-89.8); пусто — числа окончательные */
+  pending: Partial<Record<PendingKey, string>>;
 };
 
 export type DayKpiColumn = {
@@ -84,10 +91,18 @@ const count = (value: number | null): string => (value == null ? NO_DATA : intFo
 const ratio = (value: DayKpiRatio, suffix = ""): string =>
   value == null ? NO_DATA : value === DASH ? DASH : `${twoDigits.format(value)}${suffix}`;
 
-const shotOf = (day: DayKpiDay): string =>
-  day.shotProgress
-    ? `посчитано ${intFormatter.format(day.shotProgress.done)} из ${intFormatter.format(day.shotProgress.total)} фото`
-    : count(day.shot);
+/** Пометка дня, который ещё досчитывается: сколько фото из скольких готово. */
+const progressHint = (progress: NonNullable<DayKpiDay["shotProgress"]>): string =>
+  `ещё считается: ${intFormatter.format(progress.done)} из ${intFormatter.format(progress.total)} фото`;
+
+/** [R-89.8] Пометка столбца «Итого», куда вошёл день, который ещё досчитывается. */
+export const TOTAL_PENDING_HINT = "ещё считается";
+
+function pendingOf(day: DayKpiDay): DayKpiRow["pending"] {
+  if (!day.shotProgress) return {};
+  const hint = progressHint(day.shotProgress);
+  return { shot: hint, kef: hint, fkon: hint };
+}
 
 function updatedAtOf(day: DayKpiDay): string {
   const at = new Date(day.computedAt);
@@ -105,6 +120,7 @@ const emptyRow = (isoDay: string): DayKpiRow => ({
   photos: NO_DATA,
   kef: NO_DATA,
   fkon: NO_DATA,
+  pending: {},
 });
 
 /** Дни периода, свежие сверху: итог точки или `undefined`, если его нет. */
@@ -128,10 +144,11 @@ export function dayKpiRows(from: string, to: string, days: DayKpiDay[] | undefin
           date: ruDate(isoDay),
           updatedAt: updatedAtOf(day),
           kids: count(day.children),
-          shot: shotOf(day),
+          shot: count(day.shot),
           photos: intFormatter.format(day.photos),
           kef: ratio(day.kef, " %"),
           fkon: ratio(day.fkon),
+          pending: pendingOf(day),
         }
       : emptyRow(isoDay)
   );
@@ -147,20 +164,27 @@ const mean = (values: number[], suffix = ""): string =>
   values.length ? `${twoDigits.format(values.reduce((a, b) => a + b, 0) / values.length)}${suffix}` : NO_DATA;
 
 /**
- * [R-89] «Итого» за период: дети, отснято и Σ фото — сумма по дням, где в столбце число («нет данных», «—» и «посчитано N
- * из M» не входят); КЭФ и ФКон — среднее дневных значений (выбор Макса 21.12, не пересчёт из сумм). Нет ни одного числа —
- * «нет данных».
+ * [R-89] «Итого» за период: дети, отснято и Σ фото — сумма по дням, где в столбце число («нет данных» и «—» не входят);
+ * КЭФ и ФКон — среднее дневных значений (выбор Макса 21.12, не пересчёт из сумм). Нет ни одного числа — «нет данных».
+ * День, который ещё досчитывается, входит своими серыми числами, и такие столбцы «Итого» тоже серые (R-89.2, 3, 8; 22.12).
  */
 export function dayKpiTotal(from: string, to: string, days: DayKpiDay[] | undefined): DayKpiRow {
   const withTotal = periodDays(from, to, days).flatMap(({ day }) => (day ? [day] : []));
+  const pending: DayKpiRow["pending"] = {};
+  const column = (key: PendingKey, value: (day: DayKpiDay) => unknown): number[] => {
+    const counted = withTotal.filter((day) => isNumber(value(day)));
+    if (counted.some((day) => day.shotProgress)) pending[key] = TOTAL_PENDING_HINT;
+    return counted.map((day) => value(day) as number);
+  };
   return {
     key: TOTAL_KEY,
     date: TOTAL_LABEL,
     updatedAt: "",
     kids: sum(withTotal.map((day) => day.children).filter(isNumber)),
-    shot: sum(withTotal.filter((day) => !day.shotProgress).map((day) => day.shot).filter(isNumber)),
+    shot: sum(column("shot", (day) => day.shot)),
     photos: sum(withTotal.map((day) => day.photos).filter(isNumber)),
-    kef: mean(withTotal.map((day) => day.kef).filter(isNumber), " %"),
-    fkon: mean(withTotal.map((day) => day.fkon).filter(isNumber)),
+    kef: mean(column("kef", (day) => day.kef), " %"),
+    fkon: mean(column("fkon", (day) => day.fkon)),
+    pending,
   };
 }
