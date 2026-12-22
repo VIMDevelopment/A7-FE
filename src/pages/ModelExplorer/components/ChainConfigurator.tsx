@@ -45,9 +45,9 @@ type Props = {
 
 /**
  * Конфигуратор цепочек (R-19): шаги из кураторского справочника — на каждом шаге
- * (кроме первого) выбирается тип (генеративная/апскейлер); у моделей, различающих
- * 2К/4К, разрешение выбирается на шаге (дефолт 2К). «Целевое разрешение» прогона
- * касается только эталона и на цепочки не влияет.
+ * выбирается тип. Цепочка может состоять из одного апскейлера для проверки на
+ * загруженном фото. Разрешение выбирается на шаге, «целевое разрешение» прогона
+ * касается только эталона.
  */
 const ChainConfigurator: FC<Props> = ({ chains, models, canEdit }) => {
   const queryClient = useQueryClient();
@@ -259,10 +259,10 @@ const ChainConfigurator: FC<Props> = ({ chains, models, canEdit }) => {
                   )}
                   <span className={css.label}>
                     Шаг {i + 1}
-                    {i === 0 ? " — генеративная модель (получает промпт)" : ""}
+                    {i === 0 && editor.steps.length > 1 ? " — генеративная модель (получает промпт)" : ""}
                   </span>
 
-                  {i > 0 && (
+                  {(i > 0 || editor.steps.length === 1) && (
                     <Radio.Group
                       value={step.stepKind}
                       onChange={(e) =>
@@ -294,6 +294,12 @@ const ChainConfigurator: FC<Props> = ({ chains, models, canEdit }) => {
                     options={optionsFor(step.stepKind)}
                   />
 
+                  {i === 0 && step.stepKind === "upscale" && (
+                    <div className={css.editorQualityHint}>
+                      Увеличивает загруженное фото. Промпт не используется.
+                    </div>
+                  )}
+
                   {model?.resolutionChoice && (
                     <div className={css.editorQualityRow}>
                       <span className={css.editorQualityLabel}>Разрешение шага:</span>
@@ -318,7 +324,7 @@ const ChainConfigurator: FC<Props> = ({ chains, models, canEdit }) => {
               );
             })}
 
-            {editor.steps.length < MAX_STEPS && (
+            {editor.steps[0].stepKind === "generative" && editor.steps.length < MAX_STEPS && (
               <Button
                 onClick={() =>
                   setEditor({
