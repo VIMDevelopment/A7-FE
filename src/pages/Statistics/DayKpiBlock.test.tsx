@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 import DayKpiBlock from "./DayKpiBlock";
 import type { DayKpiDay } from "./dayKpi";
@@ -39,7 +39,8 @@ describe("DayKpiBlock", () => {
     expect(screen.getByText("Параметры KPI")).toBeTruthy();
     expect(screen.getByText("19.12.2026")).toBeTruthy();
     expect(screen.getByText("18.12.2026")).toBeTruthy();
-    expect(screen.getByText(/75,00\s%/)).toBeTruthy();
+    // 75,00 % — и у дня, и в «Итого» (R-89): смотрим строку дня
+    expect(within(screen.getByText("19.12.2026").closest("tr")!).getByText(/75,00\s%/)).toBeTruthy();
     expect(screen.getAllByText("нет данных")).toHaveLength(5);
   });
 
@@ -53,6 +54,29 @@ describe("DayKpiBlock", () => {
     expect(screen.getAllByText("снято отдельно, включая взрослых").length).toBeGreaterThan(0);
   });
 
+  it("[R-89.1] [R-89.6] под днями — строка «Итого» последней, выделена как итог; под таблицей — как посчитан итог", () => {
+    useGetDayKpi.mockReturnValue({ data: { data: { days: [day, { ...day, date: "2026-12-18", kef: 25, children: 10 }] } }, isLoading: false, isError: false });
+
+    const { container } = render(<DayKpiBlock projectId={"b".repeat(24)} from="2026-12-17" to="2026-12-19" />);
+
+    const rows = Array.from(container.querySelectorAll("tbody tr.ant-table-row"));
+    const last = rows[rows.length - 1];
+    expect(rows).toHaveLength(4);
+    expect(last.textContent).toMatch(/^Итого/);
+    expect(last.className).toMatch(/kpiTotal/);
+    expect(last.textContent).toMatch(/50,00\s%/);
+    expect(screen.getByText(/КЭФ и ФКон — среднее по дням, где они посчитаны/)).toBeTruthy();
+  });
+
+  it("[R-89.7] ошибка загрузки — строки «Итого» нет", () => {
+    useGetDayKpi.mockReturnValue({ data: undefined, isLoading: false, isError: true });
+
+    render(<DayKpiBlock projectId={"b".repeat(24)} from="2026-12-19" to="2026-12-19" />);
+
+    expect(screen.queryByText("Итого")).toBeNull();
+    expect(screen.queryByText(/среднее по дням, где они посчитаны/)).toBeNull();
+  });
+
   it("[R-87.7] период больше года — сервер не спрашиваем, просим выбрать короче", () => {
     useGetDayKpi.mockReturnValue({ data: undefined, isLoading: false, isError: false });
 
@@ -60,5 +84,7 @@ describe("DayKpiBlock", () => {
 
     expect(useGetDayKpi).toHaveBeenCalledWith(undefined);
     expect(screen.getByText(/Период больше года/)).toBeTruthy();
+    // [R-89.7] период не показывается — и «Итого» нет
+    expect(screen.queryByText("Итого")).toBeNull();
   });
 });
