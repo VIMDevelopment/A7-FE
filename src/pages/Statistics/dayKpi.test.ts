@@ -39,10 +39,33 @@ describe("dayKpiRows", () => {
     expect([row.kids, row.kef]).toEqual(["0", "—"]);
   });
 
-  it("[R-85.8] расчёт «Отснято» на точке не закончен — «посчитано N из M» вместо числа", () => {
+  it("[R-85.8] лица дня досчитываются — «Отснято д.» одним числом по готовым фото, КЭФ и ФКон по нему; все три — с пометкой", () => {
+    const [row] = dayKpiRows("2026-12-19", "2026-12-19", [
+      day({ shot: 25, shotProgress: { done: 120, total: 130 }, kef: 62.5, fkon: 5.2 }),
+    ]);
+
+    expect([row.shot, row.kef, row.fkon].map(plain)).toEqual(["25", "62,50 %", "5,20"]);
+    expect(row.pending).toEqual({
+      shot: "ещё считается: 120 из 130 фото",
+      kef: "ещё считается: 120 из 130 фото",
+      fkon: "ещё считается: 120 из 130 фото",
+    });
+  });
+
+  it("[R-85.8] досчитала — числа обычные, без пометки; дети и Σ фото пометки не получают никогда", () => {
+    const [done] = dayKpiRows("2026-12-19", "2026-12-19", [day()]);
+    const [counting] = dayKpiRows("2026-12-19", "2026-12-19", [day({ shot: 25, shotProgress: { done: 1, total: 2 } })]);
+
+    expect(done.pending).toEqual({});
+    expect(Object.keys(counting.pending)).not.toContain("kids");
+    expect(Object.keys(counting.pending)).not.toContain("photos");
+  });
+
+  it("[R-85.8] точка до 22.12 прислала прогресс без числа — «нет данных» с той же пометкой", () => {
     const [row] = dayKpiRows("2026-12-19", "2026-12-19", [day({ shot: null, shotProgress: { done: 120, total: 130 }, kef: null, fkon: null })]);
 
-    expect(plain(row.shot)).toBe("посчитано 120 из 130 фото");
+    expect([row.shot, row.kef, row.fkon]).toEqual([NO_DATA, NO_DATA, NO_DATA]);
+    expect(plain(row.pending.shot ?? "")).toBe("ещё считается: 120 из 130 фото");
   });
 
   it("[R-87.6] день без итога (старая точка не шлёт, точка была без связи) — «нет данных» во всех пяти", () => {
@@ -88,16 +111,18 @@ describe("dayKpiTotal", () => {
     expect([total.kids, total.shot, total.photos, total.kef, total.fkon].map(plain)).toEqual(["40", "30", "1 024", "75,00 %", "34,13"]);
   });
 
-  it("[R-89.2] дети, отснято, Σ фото — сумма по дням с числом; «нет данных» и «посчитано N из M» в сумму не входят", () => {
-    const total = dayKpiTotal("2026-12-15", "2026-12-19", [
+  it("[R-89.2] дети, отснято, Σ фото — сумма по дням с числом; день, который досчитывается, входит своим числом", () => {
+    const total = dayKpiTotal("2026-12-14", "2026-12-19", [
       day({ date: "2026-12-19", children: 40, shot: 30, photos: 9000 }),
       day({ date: "2026-12-18", children: null, shot: null, photos: 1500 }),
       day({ date: "2026-12-17", children: 2, shot: 7, shotProgress: { done: 120, total: 130 }, photos: 84 }),
       day({ date: "2026-12-16", children: 0, shot: 0, photos: 0, kef: "—", fkon: "—" }),
-      // 15.12 итога нет — «нет данных» во всех столбцах
+      // точка до 22.12: прогресс без числа — в сумму «Отснято» не входит
+      day({ date: "2026-12-15", children: 1, shot: null, shotProgress: { done: 1, total: 9 }, photos: 0, kef: null, fkon: null }),
+      // 14.12 итога нет — «нет данных» во всех столбцах
     ]);
 
-    expect([total.kids, total.shot, total.photos].map(plain)).toEqual(["42", "30", "10 584"]);
+    expect([total.kids, total.shot, total.photos].map(plain)).toEqual(["43", "37", "10 584"]);
   });
 
   it("[R-89.3] КЭФ и ФКон — среднее дневных значений, а не пересчёт из сумм: 100,00 % и 50,00 % → 75,00 %", () => {
@@ -150,6 +175,33 @@ describe("dayKpiTotal", () => {
 
     expect(plain(total.kids)).toBe("40");
     expect(plain(total.photos)).toBe("1 024");
+  });
+
+  it("[R-89.3] [R-89.8] день, который досчитывается, входит в среднее КЭФ и ФКон своими значениями; эти столбцы «Итого» — с пометкой", () => {
+    const total = dayKpiTotal("2026-12-18", "2026-12-19", [
+      day({ date: "2026-12-19", kef: 100, fkon: 10 }),
+      day({ date: "2026-12-18", shot: 25, shotProgress: { done: 120, total: 130 }, kef: 50, fkon: 20 }),
+    ]);
+
+    expect([total.kef, total.fkon].map(plain)).toEqual(["75,00 %", "15,00"]);
+    expect(total.pending).toEqual({ shot: "ещё считается", kef: "ещё считается", fkon: "ещё считается" });
+  });
+
+  it("[R-89.8] пометка «Итого» — только у столбцов, куда вошёл день, который досчитывается; досчитала — обычное", () => {
+    const finished = dayKpiTotal("2026-12-18", "2026-12-19", [day({ date: "2026-12-19" }), day({ date: "2026-12-18" })]);
+    const noKef = dayKpiTotal("2026-12-18", "2026-12-19", [
+      day({ date: "2026-12-19" }),
+      // детей не ввели: КЭФ «нет данных» — в среднее не входит, пометки у КЭФ нет
+      day({ date: "2026-12-18", children: null, shot: 25, shotProgress: { done: 1, total: 2 }, kef: null, fkon: 4 }),
+    ]);
+    const oldPoint = dayKpiTotal("2026-12-18", "2026-12-19", [
+      day({ date: "2026-12-19" }),
+      day({ date: "2026-12-18", shot: null, shotProgress: { done: 1, total: 2 }, kef: null, fkon: null }),
+    ]);
+
+    expect(finished.pending).toEqual({});
+    expect(noKef.pending).toEqual({ shot: "ещё считается", fkon: "ещё считается" });
+    expect(oldPoint.pending).toEqual({});
   });
 
   it("[R-89.6] подсказка одной строкой: суммы по дням с числом, КЭФ и ФКон — среднее по дням, где они посчитаны", () => {

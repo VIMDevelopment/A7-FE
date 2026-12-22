@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 import DayKpiBlock from "./DayKpiBlock";
 import type { DayKpiDay } from "./dayKpi";
@@ -66,6 +66,39 @@ describe("DayKpiBlock", () => {
     expect(last.className).toMatch(/kpiTotal/);
     expect(last.textContent).toMatch(/50,00\s%/);
     expect(screen.getByText(/КЭФ и ФКон — среднее по дням, где они посчитаны/)).toBeTruthy();
+  });
+
+  it("[R-85.8] день досчитывается — в ячейке одно серое число, при наведении «ещё считается: N из M фото»", async () => {
+    const counting = { ...day, shot: 25, shotProgress: { done: 120, total: 130 }, kef: 62.5, fkon: 5.2 };
+    useGetDayKpi.mockReturnValue({ data: { data: { days: [counting] } }, isLoading: false, isError: false });
+
+    render(<DayKpiBlock projectId={"b".repeat(24)} from="2026-12-19" to="2026-12-19" />);
+
+    const row = within(screen.getByText("19.12.2026").closest("tr")!);
+    const shot = row.getByText("25");
+    expect(shot.className).toMatch(/kpiPending/);
+    expect(row.getByText(/62,50\s%/).className).toMatch(/kpiPending/);
+    expect(row.getByText("40").className).not.toMatch(/kpiPending/);
+    expect(screen.queryByText(/посчитано/)).toBeNull();
+
+    fireEvent.mouseEnter(shot);
+    expect(await screen.findByText(/ещё считается: 120 из 130 фото/)).toBeTruthy();
+  });
+
+  it("[R-89.8] «Итого» столбца, куда вошёл день, который досчитывается, — серое, при наведении «ещё считается»", async () => {
+    const counting = { ...day, date: "2026-12-18", shot: 25, shotProgress: { done: 120, total: 130 }, kef: 62.5, fkon: 5.2 };
+    useGetDayKpi.mockReturnValue({ data: { data: { days: [day, counting] } }, isLoading: false, isError: false });
+
+    const { container } = render(<DayKpiBlock projectId={"b".repeat(24)} from="2026-12-18" to="2026-12-19" />);
+
+    const rows = container.querySelectorAll("tbody tr.ant-table-row");
+    const total = within(rows[rows.length - 1] as HTMLElement);
+    const shot = total.getByText("55");
+    expect(shot.className).toMatch(/kpiPending/);
+    expect(total.getByText("80").className).not.toMatch(/kpiPending/);
+
+    fireEvent.mouseEnter(shot);
+    expect(await screen.findByText("ещё считается")).toBeTruthy();
   });
 
   it("[R-89.7] ошибка загрузки — строки «Итого» нет", () => {

@@ -147,6 +147,11 @@
   border-top: 2px solid var(--color-border);
   background-color: var(--color-bg-subtle, rgba(0, 0, 0, 0.02));
 }
+/* [R-85.8] день досчитывается: число людей по готовым фото — тем же приглушённым цветом, что «нет данных» */
+.kpiPending {
+  color: var(--color-text-secondary);
+  cursor: help;
+}
 .kpiMuted {
   font-size: 12px;
   font-weight: 400;
