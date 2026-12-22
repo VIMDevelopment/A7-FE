@@ -24,6 +24,7 @@
 }
 
 .dateRangeWrapper {
+  position: relative; /* [R-90.7] на телефоне календарь открывается здесь, внутри панели */
   display: flex;
   flex-direction: column;
   row-gap: 6px;
