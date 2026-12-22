@@ -18,26 +18,16 @@
   width: 100%;
 }
 
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  align-items: flex-end;
-}
-
+/* [R-90.2] поля панели «Фильтры» — столбиком во всю ширину панели */
 .selectWrapper {
-  max-width: 360px;
   width: 100%;
-  flex: 1 1 280px;
 }
 
 .dateRangeWrapper {
   display: flex;
   flex-direction: column;
   row-gap: 6px;
-  max-width: 360px;
   width: 100%;
-  flex: 1 1 280px;
 }
 
 /* [R-88] отметки блоков страницы — рядом с филиалом и периодом */
@@ -45,15 +35,11 @@
   display: flex;
   flex-direction: column;
   row-gap: 6px;
-  min-height: 44px;
-  justify-content: flex-end;
 }
 .blocksGroup {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   row-gap: 8px;
-  min-height: 44px;
-  align-items: center;
 }
 .dateRangeLabel {
   font-size: 14px;
@@ -164,8 +150,6 @@
 }
 
 @media (max-width: 768px) {
-  .selectWrapper,
-  .dateRangeWrapper,
   .card,
   .kpiCard,
   .metricsGrid {
@@ -176,3 +160,27 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* [R-90.1] [R-90.3] кнопка «Фильтры» и рядом одной строкой то, что выбрано */
+.filtersBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.filtersSummary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+}
+
+/* [R-90.2] панель фильтров: филиал, период, блоки — столбиком */
+.filtersPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
