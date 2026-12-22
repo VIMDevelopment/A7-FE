@@ -6,6 +6,11 @@ export const NO_DATA = "нет данных";
 export const DASH = "—";
 /** Столько дней отдаёт сервер за один запрос. */
 export const MAX_KPI_DAYS = 366;
+/** [R-89] Строка «Итого» за период — последняя в таблице. */
+export const TOTAL_KEY = "total";
+export const TOTAL_LABEL = "Итого";
+export const TOTAL_HINT =
+  "Итого: дети, отснято и Σ фото — сумма по дням с числом; КЭФ и ФКон — среднее по дням, где они посчитаны.";
 
 export type DayKpiRatio = number | null | typeof DASH;
 
@@ -102,25 +107,60 @@ const emptyRow = (isoDay: string): DayKpiRow => ({
   fkon: NO_DATA,
 });
 
-/** Строка на каждый день периода, свежие сверху; дни без итога — «нет данных». */
-export function dayKpiRows(from: string, to: string, days: DayKpiDay[] | undefined): DayKpiRow[] {
+/** Дни периода, свежие сверху: итог точки или `undefined`, если его нет. */
+function periodDays(from: string, to: string, days: DayKpiDay[] | undefined): { isoDay: string; day?: DayKpiDay }[] {
   const total = Math.min(dayCount(from, to), MAX_KPI_DAYS);
   const end = utcMs(to);
   if (!total || end === null) return [];
   const byDate = new Map((days ?? []).map((day) => [day.date, day]));
   return Array.from({ length: total }, (_, i) => {
     const isoDay = isoOf(end - i * DAY_MS);
-    const day = byDate.get(isoDay);
-    if (!day) return emptyRow(isoDay);
-    return {
-      key: isoDay,
-      date: ruDate(isoDay),
-      updatedAt: updatedAtOf(day),
-      kids: count(day.children),
-      shot: shotOf(day),
-      photos: intFormatter.format(day.photos),
-      kef: ratio(day.kef, " %"),
-      fkon: ratio(day.fkon),
-    };
+    return { isoDay, day: byDate.get(isoDay) };
   });
+}
+
+/** Строка на каждый день периода, свежие сверху; дни без итога — «нет данных». */
+export function dayKpiRows(from: string, to: string, days: DayKpiDay[] | undefined): DayKpiRow[] {
+  return periodDays(from, to, days).map(({ isoDay, day }) =>
+    day
+      ? {
+          key: isoDay,
+          date: ruDate(isoDay),
+          updatedAt: updatedAtOf(day),
+          kids: count(day.children),
+          shot: shotOf(day),
+          photos: intFormatter.format(day.photos),
+          kef: ratio(day.kef, " %"),
+          fkon: ratio(day.fkon),
+        }
+      : emptyRow(isoDay)
+  );
+}
+
+const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
+const sum = (values: number[]): string =>
+  values.length ? intFormatter.format(values.reduce((a, b) => a + b, 0)) : NO_DATA;
+
+/** Среднее от чисел точки; округление — только при показе, как у дней. */
+const mean = (values: number[], suffix = ""): string =>
+  values.length ? `${twoDigits.format(values.reduce((a, b) => a + b, 0) / values.length)}${suffix}` : NO_DATA;
+
+/**
+ * [R-89] «Итого» за период: дети, отснято и Σ фото — сумма по дням, где в столбце число («нет данных», «—» и «посчитано N
+ * из M» не входят); КЭФ и ФКон — среднее дневных значений (выбор Макса 21.12, не пересчёт из сумм). Нет ни одного числа —
+ * «нет данных».
+ */
+export function dayKpiTotal(from: string, to: string, days: DayKpiDay[] | undefined): DayKpiRow {
+  const withTotal = periodDays(from, to, days).flatMap(({ day }) => (day ? [day] : []));
+  return {
+    key: TOTAL_KEY,
+    date: TOTAL_LABEL,
+    updatedAt: "",
+    kids: sum(withTotal.map((day) => day.children).filter(isNumber)),
+    shot: sum(withTotal.filter((day) => !day.shotProgress).map((day) => day.shot).filter(isNumber)),
+    photos: sum(withTotal.map((day) => day.photos).filter(isNumber)),
+    kef: mean(withTotal.map((day) => day.kef).filter(isNumber), " %"),
+    fkon: mean(withTotal.map((day) => day.fkon).filter(isNumber)),
+  };
 }

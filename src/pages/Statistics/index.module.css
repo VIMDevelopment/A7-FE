@@ -126,6 +126,12 @@
   white-space: nowrap;
 }
 
+/* [R-89] «Итого» за период — последняя строка, выделена как итог */
+.kpiTotal > td {
+  font-weight: 600;
+  border-top: 2px solid var(--color-border);
+  background-color: var(--color-bg-subtle, rgba(0, 0, 0, 0.02));
+}
 .kpiMuted {
   font-size: 12px;
   font-weight: 400;

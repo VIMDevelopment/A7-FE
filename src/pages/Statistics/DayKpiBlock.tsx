@@ -3,7 +3,18 @@ import { Skeleton, Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import css from "./index.module.css";
 import { useGetDayKpi } from "../../api/dayKpiApi";
-import { DAY_KPI_COLUMNS, DASH, MAX_KPI_DAYS, NO_DATA, dayCount, dayKpiRows, type DayKpiRow } from "./dayKpi";
+import {
+  DAY_KPI_COLUMNS,
+  DASH,
+  MAX_KPI_DAYS,
+  NO_DATA,
+  TOTAL_HINT,
+  TOTAL_KEY,
+  dayCount,
+  dayKpiRows,
+  dayKpiTotal,
+  type DayKpiRow,
+} from "./dayKpi";
 
 type Props = {
   projectId: string;
@@ -38,12 +49,18 @@ const columns: ColumnsType<DayKpiRow> = [
   })),
 ];
 
-/** [R-87] Блок «Параметры KPI»: итоги дней, которые прислали программы точек филиала. */
+/** [R-87] Блок «Параметры KPI»: итоги дней, которые прислали программы точек филиала; [R-89] под ними — «Итого» за период. */
 const DayKpiBlock = ({ projectId, from, to }: Props) => {
   const tooLong = dayCount(from, to) > MAX_KPI_DAYS;
   const params = projectId && !tooLong ? { projectId, from, to } : undefined;
   const { data, isLoading, isError } = useGetDayKpi(params);
   const rows = useMemo(() => dayKpiRows(from, to, data?.data.days), [from, to, data]);
+  // [R-89.7] период не показан (ошибка загрузки; больше года — таблицы нет вовсе) — и итога нет
+  const withTotal = !isError && rows.length > 0;
+  const dataSource = useMemo(
+    () => (withTotal ? [...rows, dayKpiTotal(from, to, data?.data.days)] : rows),
+    [withTotal, rows, from, to, data]
+  );
 
   return (
     <div className={css.kpiCard}>
@@ -57,12 +74,14 @@ const DayKpiBlock = ({ projectId, from, to }: Props) => {
           className={css.kpiTable}
           rowKey="key"
           columns={columns}
-          dataSource={rows}
+          dataSource={dataSource}
+          rowClassName={(row) => (row.key === TOTAL_KEY ? css.kpiTotal : "")}
           pagination={false}
           size="small"
           scroll={{ x: "max-content" }}
         />
       )}
+      {!tooLong && !isLoading && withTotal && <div className={css.cardHint}>{TOTAL_HINT}</div>}
       {isError && <div className={css.cardHint}>Не удалось загрузить итоги дней — обновите страницу.</div>}
       <div className={css.cardHint}>
         Итог дня считает и присылает программа точки — те же числа, что в её окне. «{NO_DATA}» — точка ещё не прислала
