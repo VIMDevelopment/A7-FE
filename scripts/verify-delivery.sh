@@ -30,6 +30,16 @@ echo "[R-53.3] главная страница не кэшируется"
 ICC=$(echo "$INDEX_HEADERS" | grep -i '^cache-control:' | tr -d '\r')
 if echo "$ICC" | grep -qE 'no-cache|no-store|max-age=0'; then ok "$ICC"; else bad "Cache-Control у главной: '${ICC:-нет}'"; fi
 
+echo "[R-91] в рамке сайт показывают только он сам и console — на главной, на коде и на 404"
+FA="frame-ancestors 'self' https://console.nodeport.ru"
+MISS_HEADERS=$(curl -s -D - -o /dev/null "$BASE/static/net-takogo-fajla.js")
+for pair in "главная:INDEX_HEADERS" "код:JS_HEADERS" "404:MISS_HEADERS"; do
+  name="${pair%%:*}"; var="${pair#*:}"; h="${!var}"
+  CSP=$(echo "$h" | grep -i '^content-security-policy:' | tr -d '\r')
+  if [ "$(echo "$CSP" | grep -c .)" = 1 ] && echo "$CSP" | grep -qF "$FA"; then ok "$name: $CSP"; else bad "$name: CSP '${CSP:-нет}' (нужен один, с $FA)"; fi
+  if echo "$h" | grep -qi '^x-frame-options:'; then bad "$name: есть X-Frame-Options — запретит и console"; fi
+done
+
 echo "[SPA] прямые ссылки на страницы отдают сайт (и там, где в статике есть одноимённая папка)"
 for path in /projects/x /knowledge-base /knowledge-base/ /administration; do
   R=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$BASE$path")
