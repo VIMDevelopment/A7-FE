@@ -196,3 +196,25 @@ describe("useStatisticsFilters", () => {
     expect(loadFilters(storage, undefined)).toEqual(FIRST_OPEN);
   });
 });
+
+describe("statisticsFilters — границы того, что помнит браузер", () => {
+  it.each([
+    ["филиал — ровно 64 знака", { projectId: "p".repeat(64) }],
+    ["период — один день", { period: { from: "2026-12-02", to: "2026-12-02" } }],
+  ])("[R-90.4] на границе (%s) — помнится как есть", (_what, kept) => {
+    const { storage } = memory(stored({ ...CHOSEN, ...kept }));
+
+    expect(loadFilters(storage, "u1")).toEqual({ ...CHOSEN, ...kept });
+  });
+
+  it("[R-90.4] конец периода — не день календаря, хотя строкой позже начала — период как при первом открытии", () => {
+    const { storage } = memory(stored({ ...CHOSEN, period: { from: "2026-11-26", to: "2026-12-32" } }));
+
+    expect(loadFilters(storage, "u1")).toEqual({ ...CHOSEN, period: null });
+  });
+
+  it("[R-90.3] у филиала нет имени — строка выбранного без пустого места в начале", () => {
+    expect(describeFilters(undefined, null, ["kpi"], "2026-12-22")).toBe("сегодня · Параметры KPI");
+    expect(describeFilters("", null, ["kpi"], "2026-12-22")).toBe("сегодня · Параметры KPI");
+  });
+});

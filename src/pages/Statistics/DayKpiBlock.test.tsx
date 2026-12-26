@@ -115,6 +115,33 @@ describe("DayKpiBlock", () => {
     expect(await screen.findByText(/ещё считается: 120 из 130 фото/)).toBeTruthy();
   });
 
+  it("[R-85.8] серое число берёт фокус с клавиатуры — Tab до него доходит", () => {
+    const counting = { ...day, shot: 25, shotProgress: { done: 120, total: 130 }, kef: 62.5, fkon: 5.2 };
+    useGetDayKpi.mockReturnValue({ data: { data: { days: [counting] } }, isLoading: false, isError: false });
+
+    render(<DayKpiBlock projectId={"b".repeat(24)} from="2026-12-19" to="2026-12-19" />);
+    const shot = within(screen.getByText("19.12.2026").closest("tr")!).getByText("25");
+    shot.focus();
+
+    expect(document.activeElement).toBe(shot);
+  });
+
+  it("[R-85.8] точка до 22.12 прислала прогресс без числа — «нет данных» приглушённое, как обычно, и с пометкой", async () => {
+    const old = { ...day, shot: null, shotProgress: { done: 120, total: 130 }, kef: null, fkon: null };
+    useGetDayKpi.mockReturnValue({ data: { data: { days: [old] } }, isLoading: false, isError: false });
+
+    render(<DayKpiBlock projectId={"b".repeat(24)} from="2026-12-19" to="2026-12-19" />);
+    const cells = within(screen.getByText("19.12.2026").closest("tr")!).getAllByText("нет данных");
+
+    expect(cells.map((cell) => [/kpiMuted/.test(cell.className), /kpiPending/.test(cell.className)])).toEqual([
+      [true, false],
+      [true, false],
+      [true, false],
+    ]);
+    fireEvent.mouseEnter(cells[0]);
+    expect(await screen.findByText(/ещё считается: 120 из 130 фото/)).toBeTruthy();
+  });
+
   it("[R-89.8] «Итого» столбца, куда вошёл день, который досчитывается, — серое, при наведении «ещё считается»", async () => {
     const counting = { ...day, date: "2026-12-18", shot: 25, shotProgress: { done: 120, total: 130 }, kef: 62.5, fkon: 5.2 };
     useGetDayKpi.mockReturnValue({ data: { data: { days: [day, counting] } }, isLoading: false, isError: false });

@@ -298,3 +298,25 @@ describe("StatisticsPage — выбор блоков в панели (R-88)", ()
     expect(screen.getByText("Выберите, что показать")).toBeTruthy();
   });
 });
+
+describe("StatisticsPage — затраты и обработка за период, выбранный в панели", () => {
+  it("[R-90.2] [R-88.4] выбрали в панели период, потом филиал — затраты и обработка запрашиваются за новые даты и новый филиал", async () => {
+    const lastUsage = () => useGetPhotosProcessingusage.mock.calls[useGetPhotosProcessingusage.mock.calls.length - 1][0];
+    render(<StatisticsPage />);
+    openFilters();
+    const [start, end] = Array.from(screen.getByRole("dialog").querySelectorAll(".ant-picker-range input")) as HTMLInputElement[];
+
+    fireEvent.mouseDown(start);
+    fireEvent.focus(start);
+    fireEvent.change(start, { target: { value: "26.11.2026" } });
+    fireEvent.keyDown(start, { key: "Enter", code: "Enter", keyCode: 13 });
+    fireEvent.change(end, { target: { value: "02.12.2026" } });
+    fireEvent.keyDown(end, { key: "Enter", code: "Enter", keyCode: 13 });
+
+    expect(lastUsage()).toEqual({ projectId: "p1", from: "2026-11-26T00:00:00.000Z", to: "2026-12-02T23:59:59.999Z" });
+
+    await pickBranch("Вторая точка");
+
+    expect(lastUsage()).toEqual({ projectId: "p2", from: "2026-11-26T00:00:00.000Z", to: "2026-12-02T23:59:59.999Z" });
+  });
+});
