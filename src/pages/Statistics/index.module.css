@@ -18,28 +18,30 @@
   width: 100%;
 }
 
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  align-items: flex-end;
-}
-
+/* [R-90.2] поля панели «Фильтры» — столбиком во всю ширину панели */
 .selectWrapper {
-  max-width: 360px;
   width: 100%;
-  flex: 1 1 280px;
 }
 
 .dateRangeWrapper {
+  position: relative; /* [R-90.7] на телефоне календарь открывается здесь, внутри панели */
   display: flex;
   flex-direction: column;
   row-gap: 6px;
-  max-width: 360px;
   width: 100%;
-  flex: 1 1 280px;
 }
 
+/* [R-88] отметки блоков страницы — рядом с филиалом и периодом */
+.blocksWrapper {
+  display: flex;
+  flex-direction: column;
+  row-gap: 6px;
+}
+.blocksGroup {
+  display: flex;
+  flex-direction: column;
+  row-gap: 8px;
+}
 .dateRangeLabel {
   font-size: 14px;
   font-weight: 500;
@@ -108,15 +110,49 @@
   color: var(--color-text);
 }
 
+.kpiCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 24px;
+  max-width: 960px;
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+/* узкий экран: таблица прокручивается вбок, заголовки и «нет данных» не рвутся по словам */
+.kpiTable :global(th),
+.kpiTable :global(td) {
+  white-space: nowrap;
+}
+
+/* [R-89] «Итого» за период — последняя строка, выделена как итог */
+.kpiTotal > td {
+  font-weight: 600;
+  border-top: 2px solid var(--color-border);
+  background-color: var(--color-bg-subtle, rgba(0, 0, 0, 0.02));
+}
+/* [R-85.8] день досчитывается: число людей по готовым фото — тем же приглушённым цветом, что «нет данных» */
+.kpiPending {
+  color: var(--color-text-secondary);
+  cursor: help;
+}
+.kpiMuted {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
 .emptyState {
   font-size: 16px;
   color: var(--color-text-secondary);
 }
 
 @media (max-width: 768px) {
-  .selectWrapper,
-  .dateRangeWrapper,
   .card,
+  .kpiCard,
   .metricsGrid {
     max-width: 100%;
   }
@@ -125,3 +161,33 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* [R-90.1] [R-90.3] кнопка «Фильтры» и рядом то, что выбрано; не помещается рядом (телефон) — под кнопкой
+   и переносится целиком, без многоточия: на 390 px многоточие прятало период и блоки (обход стенда 22.12) */
+.filtersBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.filtersSummary {
+  min-width: 0;
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+
+/* [R-90.7] телефон: два месяца календаря периода — столбиком; рядом они шире экрана, и левый уходил за край (обход стенда 22.12) */
+@media (max-width: 575.98px) {
+  .rangePopup :global(.ant-picker-panels) {
+    flex-direction: column;
+  }
+}
+
+/* [R-90.2] панель фильтров: филиал, период, блоки — столбиком */
+.filtersPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
