@@ -167,6 +167,14 @@ describe("DayKpiBlock", () => {
     expect(screen.queryByText(/среднее по дням, где они посчитаны/)).toBeNull();
   });
 
+  it("[R-94.10] подпись блока: фото относятся к дню съёмки по дате в файле, без даты — к дню загрузки", () => {
+    useGetDayKpi.mockReturnValue({ data: { data: { days: [day] } }, isLoading: false, isError: false });
+
+    render(<DayKpiBlock projectId={"b".repeat(24)} from="2026-12-19" to="2026-12-19" />);
+
+    expect(screen.getByText(/Фото относятся к дню съёмки по дате в файле, без даты — к дню загрузки\./)).toBeTruthy();
+  });
+
   it("[R-87.7] период больше года — сервер не спрашиваем, просим выбрать короче", () => {
     useGetDayKpi.mockReturnValue({ data: undefined, isLoading: false, isError: false });
 
