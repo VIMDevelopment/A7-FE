@@ -9,7 +9,7 @@ export function filenameOf(disposition: string | undefined, fallback: string): s
 
 export async function downloadJournal(
   kind: JournalKind,
-  period: { from?: string; to?: string },
+  period: { from?: string; to?: string; projectId?: string },
   config: AxiosRequestConfig,
   get: typeof axios.get = axios.get,
   save: (blob: Blob, name: string) => void = saveAs
