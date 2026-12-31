@@ -184,7 +184,7 @@ const AdministrationPage = () => {
   return (
     <div className={css.container}>
       <div className={css.pageTitle}>Администрирование</div>
-      {(currentUser?.roles ?? []).includes("admin" as never) && <JournalDownload />}
+      {(currentUser?.roles ?? []).includes("admin" as never) && <JournalDownload projects={projectsData?.data.projects ?? []} />}
 
       <Tabs
         className={css.tabs}
