@@ -19,6 +19,12 @@ describe("[R-66.6] [R-67.4] выгрузка журнала облака из в
     expect(save).toHaveBeenCalledWith(expect.any(Blob), "wanmax-actions.csv");
   });
 
+  it("[R-95.4] выбран филиал — его номер в параметрах выгрузки, пустые поля не уходят", async () => {
+    const get = vi.fn(async () => ({ data: new Blob(["x"]), headers: {} }));
+    await downloadJournal("deletion", { from: "", to: "2026-12-31", projectId: "b".repeat(24) }, {}, get as never, vi.fn());
+    expect(get).toHaveBeenCalledWith("/journal/deletions.csv", { params: { to: "2026-12-31", projectId: "b".repeat(24) }, responseType: "blob" });
+  });
+
   it("имя файла из заголовка Content-Disposition", () => {
     expect(filenameOf('attachment; filename="a.csv"', "z.csv")).toBe("a.csv");
     expect(filenameOf(undefined, "z.csv")).toBe("z.csv");
